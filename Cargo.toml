@@ -6,5 +6,5 @@ edition = "2024"
 [dependencies]
 dotenvy = "0.15.7"
 iced = "0.14.0"
-spotify-rs = "0.4.1"
+rspotify = "0.16.1"
 tokio = { version = "1.54.2", features = ["rt", "rt-multi-thread", "macros"] }

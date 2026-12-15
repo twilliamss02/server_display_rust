@@ -3,9 +3,7 @@ mod spotify_handling;
 use iced;
 use dotenvy::dotenv;
 use std::env;
-use std::io::{self, Write};
-use iced::widget::text_input;
-use spotify_rs::{AuthCodeClient, RedirectUrl};
+use iced::widget::sensor::Key;
 
 enum Message {
 
@@ -28,21 +26,9 @@ struct SpotifyWidget {
 
 
 
+
 #[tokio::main]
-pub async fn main() -> Result<(), Box<dyn std::error::Error>>{
-    dotenv().ok();
-    let refresh_token = spotify_rs::Token::deserialize()
-
-    let redirect_uri = RedirectUrl::new("https://example.com".to_owned())?;
-
-    // let auto_refresh = true;
-    let spotify = AuthCodeClient::from_access_token(
-        env::var("CLIENT_ID")?,
-        env::var("CLIENT_SECRET")?,
-        true,
-        env::var("REFRESH_TOKEN")
-    )
-    // println!("AAA{}", spotify_rs::album("album").get(& mut spotify).await?.name);
-    Ok(())
+async fn main() {
+    spotify_handling::return_spotify().await;
 
 }
