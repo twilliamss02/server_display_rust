@@ -1820,6 +1820,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "json"
+version = "0.12.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "078e285eafdfb6c4b434e0d31e8cfcb5115b651496faca5749b88fafd4f23bfd"
+
+[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2902,6 +2908,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "chrono",
+ "dotenvy",
  "futures",
  "getrandom 0.3.4",
  "getrandom 0.4.4",
@@ -2915,6 +2922,7 @@ dependencies = [
  "sha2",
  "thiserror 2.0.21",
  "url",
+ "webbrowser",
 ]
 
 [[package]]
@@ -3166,7 +3174,10 @@ version = "0.1.0"
 dependencies = [
  "dotenvy",
  "iced",
+ "json",
  "rspotify",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 
@@ -4112,6 +4123,22 @@ checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "webbrowser"
+version = "1.2.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "13b31216ad837f3f4062538be333d8431d37c11832ef86924a3d0ad50defdc2f"
+dependencies = [
+ "jni",
+ "log",
+ "ndk-context",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "url",
+ "web-sys",
 ]
 
 [[package]]
