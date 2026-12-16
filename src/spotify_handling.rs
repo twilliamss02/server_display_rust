@@ -1,16 +1,13 @@
-use std::collections::HashMap;
-use std::thread::current;
-use serde_json::Serializer;
+
 use dotenvy;
 use dotenvy::dotenv;
 use rspotify;
 use rspotify::clients::OAuthClient;
 use rspotify::scopes;
-use json;
-use rspotify::model::{track, PlayableItem};
+
 use serde::Serialize;
 
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, Debug)]
 struct CurrentlyPlayingData {
     track_name : String,
     album_name : String,
@@ -21,6 +18,7 @@ struct CurrentlyPlayingData {
 
 }
 
+
 pub async fn return_spotify() {
     dotenv()
         .expect("Error loading .env!");
@@ -28,7 +26,7 @@ pub async fn return_spotify() {
         .expect("ERROR READING RSPOTIFY .ENV VARIABLES!");
     let scopes = scopes!["user-read-currently-playing"];
 
-    //1. Request authorization
+    // Request authorization
     let client = rspotify::AuthCodeSpotify::with_config(
         credentials,
         rspotify::OAuth::from_env(scopes).unwrap(), //from_env = redirect_uri
@@ -39,51 +37,48 @@ pub async fn return_spotify() {
         }
     );
 
-    //Authorization approved; now get code and state from redirect uri.
+    // Authorization approved; now get code and state from redirect uri.
     let url = client.get_authorize_url(true)
         .expect("ERROR WITH URL");
     client.prompt_for_token(&url).await
         .expect("ERROR PROMPTING FOR TOKEN");
 
-
-    let currently_playing = serde_json::ser::to_string_pretty(&client.current_user_playing_item()
+    // Attempt to get currently playing item. Will return Ok("null") if nothing is playing.
+    let crpl = client.current_user_playing_item()
         .await
-        .expect("ERROR READING CURRENTLY PLAYING")
-        .unwrap_or();
-    println!("{:?}", currently_playing);
+        .expect("ERROR READING CURRENTLY PLAYING");
+
+    let currently_playing : CurrentlyPlayingData = {
+        match &crpl {
+            Some(_) => {
+                let full_data: serde_json::Value = serde_json::from_str(&serde_json::to_string(&crpl.unwrap()).unwrap()).unwrap();
+                println!("{:#?}", &full_data);
+                CurrentlyPlayingData {
+                    track_name: full_data["item"]["name"].to_string(),
+                    track_image_link: full_data["item"]["images"][0]["url"].to_string(),
+                    duration_ms : full_data["item"]["duration_ms"].as_u64().unwrap() as u16,
+                    progress_ms : full_data["progress_ms"].as_u64().unwrap() as u16,
+                    artist_name : full_data["item"]["artists"][0]["name"].to_string(),
+                    album_name : full_data["item"]["album"]["name"].to_string(),
+                }
+
+            }
+            None => {
+                CurrentlyPlayingData {
+                    track_name: "Nothing is playing right now...".to_string(),
+                    ..CurrentlyPlayingData::default()
+                }
+            }
+        }
+    };
 
 
 
-    // let mut currently_playing_structure =
-    //     match currently_playing {
-    //     //If nothing is currently playing, the value will be None. Need to accommodate this.
-    //     None => {
-    //         CurrentlyPlayingData {
-    //             track_name: "Nothing is playing right now...".to_string(),
-    //             album_name: "".to_string(),
-    //             artist_name: "".to_string(),
-    //             track_image_link: "".to_string(),
-    //             progress_ms: 0,
-    //             duration_ms: 0,
-    //         }
-    //     }
-    //     //Okay, something IS currently playing. Need to properly load it into the struct.
-    //     Some(t) => {
-    //         CurrentlyPlayingData {
-    //             track_name: match t.item.unwrap() {
-    //                 PlayableItem::Track(track::FullTrack) => {
-    //                     t.item.unwrap().
-    //                 }
-    //             },
-    //             album_name:,
-    //             artist_name:,
-    //             track_image_link:,
-    //             progress_ms:t.progress.unwrap().num_milliseconds() as u16,
-    //             duration_ms:,
-    //         }
-    //
-    //
-    //     }
+    println!("{:?}", &currently_playing);
+
+
+
+
 
 
 
