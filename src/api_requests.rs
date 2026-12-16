@@ -1,14 +1,20 @@
-
+use std::fmt::Debug;
+use std::env;
 use dotenvy;
 use dotenvy::dotenv;
+use serde::Serialize;
+use chrono;
+
+// For Spotify
 use rspotify;
 use rspotify::clients::OAuthClient;
 use rspotify::scopes;
 
-use serde::Serialize;
+//For Nasa
+use reqwest;
 
 #[derive(Default, Serialize, Debug)]
-struct CurrentlyPlayingData {
+pub struct SpotifyRequest {
     track_name : String,
     album_name : String,
     artist_name : String,
@@ -17,11 +23,17 @@ struct CurrentlyPlayingData {
     duration_ms : u16,
 
 }
+#[derive(Default, Serialize,Debug)]
+pub struct NasaRequest {
+    image_name : String,
+    image_url : String,
+
+}
 
 
-pub async fn return_spotify() {
+pub async fn return_spotify() -> SpotifyRequest {
     dotenv()
-        .expect("Error loading .env!");
+        .expect("ERROR LOADING .ENV! CHECK IF EXISTS.");
     let credentials = rspotify::Credentials::from_env()
         .expect("ERROR READING RSPOTIFY .ENV VARIABLES!");
     let scopes = scopes!["user-read-currently-playing"];
@@ -45,15 +57,15 @@ pub async fn return_spotify() {
 
     // Attempt to get currently playing item. Will return Ok("null") if nothing is playing.
     let crpl = client.current_user_playing_item()
-        .await
-        .expect("ERROR READING CURRENTLY PLAYING");
+        .await;
 
-    let currently_playing : CurrentlyPlayingData = {
+    let currently_playing : SpotifyRequest = {
         match &crpl {
-            Some(_) => {
-                let full_data: serde_json::Value = serde_json::from_str(&serde_json::to_string(&crpl.unwrap()).unwrap()).unwrap();
+            Some(t) => {
+                // turning struct into string, then initializing json obj from that string.
+                let full_data: serde_json::Value = serde_json::from_str(&serde_json::to_string(&t.unwrap()).unwrap()).unwrap();
                 println!("{:#?}", &full_data);
-                CurrentlyPlayingData {
+                SpotifyRequest {
                     track_name: full_data["item"]["name"].to_string(),
                     track_image_link: full_data["item"]["images"][0]["url"].to_string(),
                     duration_ms : full_data["item"]["duration_ms"].as_u64().unwrap() as u16,
@@ -63,18 +75,44 @@ pub async fn return_spotify() {
                 }
 
             }
+            // Default data; if nothing is playing.
             None => {
-                CurrentlyPlayingData {
+                SpotifyRequest {
                     track_name: "Nothing is playing right now...".to_string(),
-                    ..CurrentlyPlayingData::default()
+                    ..SpotifyRequest::default()
                 }
             }
         }
     };
+    // println!("{:?}", &currently_playing);
+    currently_playing
 
 
 
-    println!("{:?}", &currently_playing);
+
+
+
+
+
+
+
+
+}
+
+pub async fn return_nasa()  {
+    dotenv()
+        .expect("ERROR LOADING .ENV! CHECK IF EXISTS.");
+    let mut nasa_url : String = env::var("NASA_APOD_URL")
+        .expect("ERROR GETTING NASA URL!");
+    nasa_url.push_str(&chrono::Local::now().date_naive().to_string().as_str()[2..].replace("-", ""));
+    println!("{:?}", &nasa_url);
+
+    let client = reqwest::Client::new().get(nasa_url);
+    let raw_response = client.send().await.unwrap().text().await.unwrap();
+    println!("{:#?}", raw_response);
+
+
+
 
 
 

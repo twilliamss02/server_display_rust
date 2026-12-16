@@ -1,26 +1,13 @@
-mod spotify_handling;
+mod api_requests;
 
 use iced;
 use dotenvy::dotenv;
 use std::env;
 use iced::widget::sensor::Key;
 
-enum Message {
-
-}
-
-#[derive(Default)]
-struct SpotifyWidget {
-
-    album_image : String, //URL TO IMAGE
-    song_title : String,
-    artist_title : String,
-    album_title : String,
-    progress_ms : u32,
-    duration_ms : u32,
 
 
-}
+
 
 
 
@@ -29,6 +16,7 @@ struct SpotifyWidget {
 
 #[tokio::main]
 async fn main() {
-    spotify_handling::return_spotify().await;
+    api_requests::return_spotify().await;
+    api_requests::return_nasa().await;
 
 }
