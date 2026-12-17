@@ -13,6 +13,9 @@ use rspotify::scopes;
 //For Nasa
 use reqwest;
 
+//For Proxmox
+use proxmox_api;
+
 #[derive(Default, Debug)]
 pub struct SpotifyRequest {
     track_name : String,
@@ -28,6 +31,28 @@ pub struct NasaRequest {
     title : String,
     hdurl : String,
 
+}
+#[derive(Default, Debug)]
+enum NodeStatus {
+    #[default]
+    Offline,
+    Online,
+}
+
+#[derive(Default,Debug)]
+enum RamStatus {
+    #[default]
+    Low, //0-60
+    Medium,//61-80
+    High,//81-100
+}
+#[derive(Default,Debug)]
+pub struct NodeRequest {
+    name : String,
+    ip : String,
+    status : NodeStatus,
+    ram_usage : f32,
+    ram_status : RamStatus,
 }
 
 
@@ -98,5 +123,9 @@ pub async fn return_nasa() -> Result<NasaRequest, Box<dyn std::error::Error>> {
 
     Ok(response)
 
+
+}
+
+pub async fn return_proxmox() -> Result<Vec<NodeRequest>, Box<dyn std::error::Error>> {
 
 }
