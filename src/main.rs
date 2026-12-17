@@ -18,5 +18,6 @@ use iced::widget::sensor::Key;
 async fn main() {
     api_requests::return_spotify().await;
     api_requests::return_nasa().await;
+    api_requests::return_xkcd().await;
 
 }

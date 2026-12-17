@@ -14,7 +14,7 @@ use rspotify::scopes;
 use reqwest;
 
 //For Proxmox
-use proxmox_api;
+use leeca_proxmox;
 
 #[derive(Default, Debug)]
 pub struct SpotifyRequest {
@@ -55,6 +55,12 @@ pub struct NodeRequest {
     ram_status : RamStatus,
 }
 
+#[derive(Default, Deserialize,Debug)]
+pub struct XkcdRequest {
+    num: i16,
+    title: String,
+    img: String,
+}
 
 pub async fn return_spotify() -> Result<SpotifyRequest, Box<dyn std::error::Error>> {
     dotenv()
@@ -127,5 +133,23 @@ pub async fn return_nasa() -> Result<NasaRequest, Box<dyn std::error::Error>> {
 }
 
 pub async fn return_proxmox() -> Result<Vec<NodeRequest>, Box<dyn std::error::Error>> {
+    let mut client = leeca_proxmox::ProxmoxClient::builder()
+        .host("192.168.68.62")
+        .credentials("root", env::var("PROXMOX_PASSWORD")?, "pam")
+        .secure(true)
+        .build().await?;
+    client.login().await?;
+    client.save_session_to_file(".proxmox_session.json")
 
+
+
+
+
+}
+pub async fn return_xkcd() -> Result<XkcdRequest, Box<dyn std::error::Error>> {
+    let client = reqwest::Client::new();
+    let response : XkcdRequest = client.get("https://xkcd.com/info.0.json").send().await?.json().await?;
+    println!("{:?}", response);
+
+    Ok(response)
 }
