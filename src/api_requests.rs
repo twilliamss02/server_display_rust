@@ -14,10 +14,8 @@ use rspotify::{scopes, AuthCodeSpotify};
 
 //For Nasa
 use reqwest;
-
+use reqwest::{Client, ClientBuilder, RequestBuilder};
 //For Proxmox
-use leeca_proxmox;
-use leeca_proxmox::NodeListItem;
 
 #[derive(Default, Debug)]
 pub struct SpotifyRequest {
@@ -44,7 +42,7 @@ enum RamStatus {
     Medium,//61-80
     High,//81-100
 }
-#[derive(Default,Debug,Deserialize)]
+#[derive(Default,Debug)]
 pub struct NodeRequest {
     node : String,
     status : String,
@@ -65,15 +63,7 @@ fn return_ram_status(usage_ratio : f32) -> RamStatus {
     if usage_ratio < 0.6 { RamStatus::Low } else if usage_ratio < 80.0 { RamStatus::Medium } else { RamStatus::High }
 }
 
-fn new_from_NodeListItem(node_list_item: NodeListItem) -> Result<NodeRequest, Box<dyn std::error::Error>> {
-            let ram_ratio = (node_list_item.mem.unwrap_or(0) / node_list_item.maxmem.unwrap_or(1)) as f32;
-            Ok(NodeRequest {
-                node : node_list_item.node,
-                status : node_list_item.status,
-                ram_usage : ram_ratio,
-                ram_status : return_ram_status(ram_ratio),
-                up_time_sec : node_list_item.uptime, })
-}
+
 
 pub async fn return_nasa_request() -> Result<NasaRequest, Box<dyn std::error::Error>> {
     dotenv()?;
@@ -88,27 +78,17 @@ pub async fn return_nasa_request() -> Result<NasaRequest, Box<dyn std::error::Er
 
 }
 
-pub async fn return_proxmox_client() -> Result<leeca_proxmox::ProxmoxClient, Box<dyn std::error::Error>> {
-    let mut client = leeca_proxmox::ProxmoxClient::builder()
-        .host("192.168.68.62")
-        .credentials("root", env::var("PROXMOX_PASSWORD")?, "pam")
-        .secure(true)
-        .build().await?;
-    Ok(client)
 
-}
-pub async fn return_proxmox_request(client : & mut leeca_proxmox::ProxmoxClient) -> Result<Vec<NodeRequest>, Box<dyn std::error::Error>> {
-    //TODO : Rewrite all of this and remove the crate. 
-    client.login().await?;
-    client.save_session_to_file(".proxmox_session.json")?;
+pub async fn return_proxmox_request(client : RequestBuilder) -> Result<Vec<NodeRequest>, Box<dyn std::error::Error>> {
     let mut node_collection = Vec::new();
-    for node in client.nodes().await?.iter() {
-        node_collection.push(
-            new_from_NodeListItem(*node)
-        );
-    }
+    let response = client.send().await?;
+
+    println!("{:#?}", response);
+
+
+
     println!("{:#?}", node_collection);
-    Ok(node_collection?)
+    Ok(node_collection)
 
 
 
