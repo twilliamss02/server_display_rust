@@ -1,9 +1,7 @@
 mod api_requests;
 
 use iced;
-use dotenvy::dotenv;
-use std::env;
-use iced::widget::sensor::Key;
+use reqwest::Client;
 
 
 
@@ -16,8 +14,12 @@ use iced::widget::sensor::Key;
 
 #[tokio::main]
 async fn main() {
-    api_requests::return_spotify().await;
-    api_requests::return_nasa().await;
-    api_requests::return_xkcd().await;
+    let xkcd_client : Client = Client::new();
+    let proxmox_client = api_requests::return_proxmox_client().await;
+    let spotify_client = api_requests::return_spotify_client().await;
+    api_requests::return_spotify_request(&spotify_client.unwrap()).await.expect("TODO: panic message");
+    api_requests::return_nasa_request().await;
+    api_requests::return_xkcd_response(&xkcd_client).await;
+    api_requests::return_proxmox_request(&mut proxmox_client.unwrap());
 
 }
