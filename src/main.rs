@@ -1,12 +1,11 @@
 mod api_requests;
+mod gui;
 
 use std::env;
 use dotenvy::dotenv;
 use iced;
 use reqwest::{Client, ClientBuilder};
 use anyhow::{Context, Result};
-
-
 
 
 
@@ -32,11 +31,6 @@ async fn main() -> Result<()>{
 
 
 
-    // let spotify_client = api_requests::return_spotify_client().await;
-    // api_requests::return_spotify_request(&spotify_client.unwrap()).await.expect("TODO: panic message");
-    // api_requests::return_nasa_request().await;
-    // api_requests::return_xkcd_response(&xkcd_client).await;
-    println!("{:#?}", api_requests::return_proxmox_request(proxmox_client).await);
     Ok(())
 
 }

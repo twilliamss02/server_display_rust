@@ -3532,6 +3532,7 @@ dependencies = [
  "chrono",
  "dotenvy",
  "iced",
+ "iced_core",
  "reqwest 0.13.5",
  "rspotify",
  "serde",

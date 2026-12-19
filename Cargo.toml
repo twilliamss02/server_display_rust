@@ -13,3 +13,4 @@ serde = { version = "1.0.230", features = ["derive", "std"] }
 reqwest = { version = "0.13.5", features = ["json"] }
 chrono = "0.4.46"
 anyhow = "1.0.105"
+iced_core = "0.14.0"
