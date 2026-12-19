@@ -1,7 +1,7 @@
+use std::collections::HashMap;
 use std::fmt::Debug;
 use std::env;
-use std::cmp::Ordering;
-use std::ops::Deref;
+use std::iter::Map;
 use dotenvy;
 use dotenvy::dotenv;
 use serde::{Deserialize, Serialize};
@@ -27,6 +27,7 @@ pub struct SpotifyRequest {
     duration_ms : u16,
 
 }
+
 #[derive(Default,Deserialize,Debug)]
 pub struct NasaRequest {
     title : String,
@@ -34,7 +35,10 @@ pub struct NasaRequest {
 
 }
 
-
+#[derive(Deserialize, Debug)]
+struct DataCenterRequest {
+    data : [Node;4]
+}
 #[derive(Default,Debug)]
 enum RamStatus {
     #[default]
@@ -42,16 +46,25 @@ enum RamStatus {
     Medium,//61-80
     High,//81-100
 }
-#[derive(Default,Debug)]
-pub struct NodeRequest {
-    node : String,
-    status : String,
-    ram_usage : f32,
-    ram_status : RamStatus,
-    up_time_sec : Option<u64>,
-
+#[derive(Debug,Deserialize,Clone)]
+pub struct Node {
+    node: String,
+    status: String,
+    mem: Option<f32>,
+    maxmem: Option<f32>,
+    uptime: Option<u64>,
+    ssl_fingerprint: String,
+    id: String,
+    maxdisk: Option<u64>,
+    level: Option<String>,
+    cpu: Option<f64>,
+    r#type: String,
+    maxcpu: Option<u8>,
+    disk: Option<u64>,
 }
-#[derive(Default, Deserialize,Debug)]
+
+
+#[derive(Default,Deserialize,Debug)]
 pub struct XkcdRequest {
     num: i16,
     title: String,
@@ -73,21 +86,21 @@ pub async fn return_nasa_request() -> Result<NasaRequest, Box<dyn std::error::Er
     let client = reqwest::Client::new();
     let response : NasaRequest  = client.get(nasa_url).send().await?.json().await?;
 
+
     Ok(response)
 
 
 }
 
 
-pub async fn return_proxmox_request(client : RequestBuilder) -> Result<Vec<NodeRequest>, Box<dyn std::error::Error>> {
-    let mut node_collection = Vec::new();
-    let response = client.send().await?;
+pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<String, Node>, Box<dyn std::error::Error>> {
+    let mut node_collection : HashMap<String, Node> = HashMap::new();
+    let response : DataCenterRequest = client.send().await?.json().await?;
 
-    println!("{:#?}", response);
+    for node_info in &response.data {
+        node_collection.insert(node_info.node.to_owned(), node_info.clone());
 
-
-
-    println!("{:#?}", node_collection);
+    }
     Ok(node_collection)
 
 
@@ -105,7 +118,7 @@ pub async fn return_xkcd_response(client : &reqwest::Client) -> Result<XkcdReque
 }
 
 
-pub async fn return_spotify_client() -> Result<AuthCodeSpotify, Box<dyn std::error::Error>>{
+pub async fn return_spotify_client() -> Result<AuthCodeSpotify, Box<dyn std::error::Error>> {
     dotenv()
         .expect("ERROR LOADING .ENV! CHECK IF EXISTS.");
     let credentials = rspotify::Credentials::from_env()

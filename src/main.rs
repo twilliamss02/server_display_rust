@@ -23,7 +23,6 @@ async fn main() -> Result<()>{
     let xkcd_client : Client = Client::new();
     let secret = env::var("PROXMOX_SECRET")?;
     let header : String = format!("PVEAPIToken=root@pam!server={}", secret.trim());
-    println!("len={} header={:?}", secret.len(), format!("PVEAPIToken=root@pam!server={}", secret));
     let mut proxmox_client = Client::builder()
         .danger_accept_invalid_certs(true)
         .build()?
