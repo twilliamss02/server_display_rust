@@ -1,11 +1,13 @@
 use std::collections::HashMap;
 use std::fmt::Debug;
-use std::env;
+use std::{env, io};
+use std::io::Bytes;
 use std::iter::Map;
 use dotenvy;
 use dotenvy::dotenv;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize};
 use chrono;
+use iced::widget::image;
 
 // For Spotify
 use rspotify;
@@ -14,17 +16,17 @@ use rspotify::{scopes, AuthCodeSpotify};
 
 //For Nasa
 use reqwest;
-use reqwest::{Client, ClientBuilder, RequestBuilder};
+use reqwest::{Client, ClientBuilder, RequestBuilder, Url};
 //For Proxmox
 
 #[derive(Default, Debug)]
 pub struct SpotifyRequest {
-    track_name : String,
-    album_name : String,
-    artist_name : String,
-    track_image_link : String,
-    progress_ms : u16,
-    duration_ms : u16,
+    pub track_name : String,
+    pub album_name : String,
+    pub artist_name : String,
+    pub track_image_link : String,
+    pub progress_ms : u16,
+    pub duration_ms : u16,
 
 }
 
@@ -64,11 +66,14 @@ pub struct Node {
 }
 
 
-#[derive(Default,Deserialize,Debug)]
+#[derive(Deserialize,Debug)]
 pub struct XkcdRequest {
-    num: i16,
-    title: String,
-    img: String,
+    pub num: i16,
+    pub title: String,
+    pub img: String,
+    
+    #[serde(skip_deserializing, default = "xkcd_default_handle")]
+    pub img_bytes: image::Handle,
 }
 
 
@@ -109,14 +114,31 @@ pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<S
 
 }
 //Because initializing the client for pulling xkcd is so simple, we do not need a "return_xkcd_client()" function.
-pub async fn return_xkcd_response(client : &reqwest::Client) -> Result<XkcdRequest, Box<dyn std::error::Error>> {
+pub async fn return_xkcd_response(client : reqwest::Client) -> Result<XkcdRequest, String> {
 
-    let response : XkcdRequest = client.get("https://xkcd.com/info.0.json").send().await?.json().await?;
+    let mut response : XkcdRequest = client.get("https://xkcd.com/info.0.json").send()
+        .await
+        .map_err(|e| e.to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    let comic_image = reqwest::get(&response.img)
+        .await
+        .map_err(|e| e.to_string())?
+        .bytes()
+        .await
+        .map_err(|e| e.to_string())?;
+    response.img_bytes = image::Handle::from_bytes(comic_image);
+
+
     println!("{:?}", response);
 
     Ok(response)
 }
 
+fn xkcd_default_handle() -> image::Handle {
+    image::Handle::from_path("/assets/xkcd_default.png")
+}
 
 pub async fn return_spotify_client() -> Result<AuthCodeSpotify, Box<dyn std::error::Error>> {
     dotenv()
