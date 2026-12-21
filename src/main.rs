@@ -1,23 +1,20 @@
-mod api_requests;
+#[allow(dead_code)]
+mod api;
+mod graphics;
 
-use iced;
-use dotenvy::dotenv;
+
 use std::env;
-use iced::widget::sensor::Key;
+use dotenvy::dotenv;
+use iced;
+use reqwest::{Client, ClientBuilder};
+use anyhow::{Context, Result};
+use tokio::time::Instant;
+use crate::graphics::{App, Message};
 
 
-
-
-
-
-
-
-
-
-#[tokio::main]
-async fn main() {
-    api_requests::return_spotify().await;
-    api_requests::return_nasa().await;
-    api_requests::return_xkcd().await;
+fn main() -> iced::Result {
+    iced::application(App::new, App::update, App::view)
+        .theme(App::return_theme())
+        .run()
 
 }
