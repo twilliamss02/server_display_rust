@@ -1,68 +1,65 @@
-// Main Graphics Parent Script : Handles the GUI
-
-use iced;
-
-use iced::{time, Element, Subscription, Task};
-use iced::font;
-use iced::Font;
-use std::time::{Duration, Instant};
+use iced::Task;
+use iced_core::Theme;
+use tokio::time::Instant;
 use crate::graphics::xkcd::XkcdWindow;
 
-//NEED TO BE PUBLIC
-pub mod spotify;
 pub mod xkcd;
+pub mod spotify;
 
-const MAIN_FONT : Font = Font {
-    family : font::Family::Monospace,
-    weight : font::Weight::Bold,
-    stretch : font::Stretch::Normal,
-    style : font::Style::Normal,
-};
 
-#[derive(Debug, Clone)]
+
+
 pub enum Message {
-    StartCollection(Instant),
-    // SpotifyMessage(spotify::Message),
-    EndCollection,
+    Tick(Instant),
+    None,
+    FontLoaded(Result<(), iced::font::Error>)
+    //KeyboardInput(key)
+
+
 }
 
-
-
-
-
-
-
-
+#[derive(Clone)]
 pub struct App {
-    running : bool,
-    xkcd_window: XkcdWindow,
+    pub xkcd_window: XkcdWindow
+
+
 }
+
 
 
 impl App {
-    pub fn update(&mut self, _message: Message) -> Task<Message>{
-        match _message {
-            Message::StartCollection(_) => {
-                Task::perform(self.xkcd_window.fetch(), |x| Message::EndCollection(x))
 
-
-            }
-            Message::EndCollection => {
-
-            }
+    pub fn new() -> Self {
+        App {
+            xkcd_window: XkcdWindow::new()
         }
 
     }
+    pub fn update(&mut self, m : Message) {
 
-    pub fn view(&self) -> Element<'_, Message> {
-        self.xkcd_window.view().into
 
-    }
-    pub fn start_collection_loop(&self) -> Subscription<Message> {
-        if self.running {
-            time::every(Duration::from_secs(1)).map(Message::StartCollection)
-        } else {
-            Subscription::none()
+        match m {
+            Message::Tick(_) => {
+                //Send update to all children.
+                self.xkcd_window.update(m);
+
+            }
+            Message::None => {}
+            Message::FontLoaded(result) => {}
         }
+    }
+    pub fn view(&self) -> iced::Element<'_, Message> {
+        self.xkcd_window.view()
+    }
+
+
+
+
+    pub fn return_theme() -> Theme {
+        Theme::Dracula
+    }
+    pub fn load_font() -> Task<Message> {
+        iced::font::load(include_bytes!("../assets/JetBrainsMono-Regular.ttf")).map(Message::FontLoaded)
+
     }
 }
