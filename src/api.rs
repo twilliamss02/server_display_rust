@@ -114,7 +114,7 @@ pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<S
 
 }
 //Because initializing the client for pulling xkcd is so simple, we do not need a "return_xkcd_client()" function.
-pub async fn return_xkcd_response(client : reqwest::Client) -> Result<XkcdRequest, String> {
+pub async fn return_xkcd_response(client : &reqwest::Client) -> Result<XkcdRequest, String> {
 
     let mut response : XkcdRequest = client.get("https://xkcd.com/info.0.json").send()
         .await
@@ -136,7 +136,7 @@ pub async fn return_xkcd_response(client : reqwest::Client) -> Result<XkcdReques
     Ok(response)
 }
 
-fn xkcd_default_handle() -> image::Handle {
+pub fn xkcd_default_handle() -> image::Handle {
     image::Handle::from_path("/assets/xkcd_default.png")
 }
 
