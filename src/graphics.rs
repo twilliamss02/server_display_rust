@@ -1,3 +1,5 @@
+// Main graphical component. "Parent" of the sub-windows (spotify, proxmox, xkcd, and nasa).
+
 use iced::Task;
 use iced_core::Theme;
 use tokio::time::Instant;
@@ -10,19 +12,19 @@ pub mod spotify;
 
 
 pub enum Message {
-    Tick(Instant),
+    Tick,
     None,
-    FontLoaded(Result<(), iced::font::Error>)
+    FontLoaded(Result<(), iced::font::Error>),
+    Quit,
     //KeyboardInput(key)
 
 
 }
 
+
 #[derive(Clone)]
 pub struct App {
     pub xkcd_window: XkcdWindow
-
-
 }
 
 
@@ -37,19 +39,10 @@ impl App {
     }
     pub fn update(&mut self, m : Message) {
 
-
-        match m {
-            Message::Tick(_) => {
-                //Send update to all children.
-                self.xkcd_window.update(m);
-
-            }
-            Message::None => {}
-            Message::FontLoaded(result) => {}
-        }
     }
     pub fn view(&self) -> iced::Element<'_, Message> {
-        self.xkcd_window.view()
+        iced::widget::text("Hey").into()
+
     }
 
 
