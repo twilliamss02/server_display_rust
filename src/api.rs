@@ -7,7 +7,6 @@ use dotenvy;
 use dotenvy::dotenv;
 use serde::{Deserialize};
 use chrono;
-use iced::widget::image;
 
 // For Spotify
 use rspotify;
@@ -72,8 +71,7 @@ pub struct XkcdRequest {
     pub title: String,
     pub img: String,
     
-    #[serde(skip_deserializing, default = "xkcd_default_handle")]
-    pub img_bytes: image::Handle,
+    // #[serde(skip_deserializing, default = "xkcd_default_handle")]
 }
 
 
@@ -114,7 +112,7 @@ pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<S
 
 }
 //Because initializing the client for pulling xkcd is so simple, we do not need a "return_xkcd_client()" function.
-pub async fn return_xkcd_response(client : &reqwest::Client) -> Result<XkcdRequest, String> {
+pub async fn return_xkcd_request(client : reqwest::Client) -> Result<XkcdRequest, String> {
 
     let mut response : XkcdRequest = client.get("https://xkcd.com/info.0.json").send()
         .await
@@ -128,7 +126,6 @@ pub async fn return_xkcd_response(client : &reqwest::Client) -> Result<XkcdReque
         .bytes()
         .await
         .map_err(|e| e.to_string())?;
-    response.img_bytes = image::Handle::from_bytes(comic_image);
 
 
     println!("{:?}", response);
@@ -136,9 +133,7 @@ pub async fn return_xkcd_response(client : &reqwest::Client) -> Result<XkcdReque
     Ok(response)
 }
 
-pub fn xkcd_default_handle() -> image::Handle {
-    image::Handle::from_path("/assets/xkcd_default.png")
-}
+ 
 
 pub async fn return_spotify_client() -> Result<AuthCodeSpotify, Box<dyn std::error::Error>> {
     dotenv()
