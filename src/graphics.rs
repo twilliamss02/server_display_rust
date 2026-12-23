@@ -1,65 +1,47 @@
-use iced::Task;
-use iced_core::Theme;
-use tokio::time::Instant;
+mod xkcd;
+
+use tokio::sync::mpsc;
+use egui;
+use egui::{FontData, FontInsert};
 use crate::graphics::xkcd::XkcdWindow;
 
-pub mod xkcd;
-pub mod spotify;
-
-
-
-
-pub enum Message {
-    Tick(Instant),
-    None,
-    FontLoaded(Result<(), iced::font::Error>)
-    //KeyboardInput(key)
-
-
-}
-
-#[derive(Clone)]
-pub struct App {
-    pub xkcd_window: XkcdWindow
-
-
+pub struct Application {
+    xkcd: XkcdWindow
+    // nasa : NasaWindow,
+    // proxmox : ProxmoxWindow,
+    // spotify : SpotifyWindow,
 }
 
 
-
-impl App {
-
-    pub fn new() -> Self {
-        App {
-            xkcd_window: XkcdWindow::new()
+impl Application {
+    pub fn new(cc : &eframe::CreationContext) -> Self {
+        Application {
+            xkcd : XkcdWindow::new(),
         }
 
     }
-    pub fn update(&mut self, m : Message) {
+    pub fn return_font() -> FontInsert {
+        let mono = egui::FontFamily::Monospace;
+        FontInsert::new(
+            "JetBrainsMono",
+            FontData::from_static(include_bytes!(".././assets/JetBrainsMono-Regular.ttf")),
+            vec![egui::InsertFontFamily {family: mono, priority: egui::epaint::text::FontPriority::Lowest}])
 
 
-        match m {
-            Message::Tick(_) => {
-                //Send update to all children.
-                self.xkcd_window.update(m);
-
-            }
-            Message::None => {}
-            Message::FontLoaded(result) => {}
-        }
     }
-    pub fn view(&self) -> iced::Element<'_, Message> {
-        self.xkcd_window.view()
-    }
+}
 
-
-
-
-    pub fn return_theme() -> Theme {
-        Theme::Dracula
-    }
-    pub fn load_font() -> Task<Message> {
-        iced::font::load(include_bytes!("../assets/JetBrainsMono-Regular.ttf")).map(Message::FontLoaded)
+impl eframe::App for Application {
+    fn ui(&mut self, ui : &mut egui::Ui, _frame: &mut eframe::Frame) {
+        ui.ctx().set_theme(egui::Theme::Dark);
+        ui.ctx().add_font(Application::return_font());
+        egui::Panel::top("title").show(ui, |ui| {
+            ui.heading("seRveR display").
+        });
+        egui::CentralPanel::default().show(ui, |ui| {
+            ui.heading("He");
+        });
+        // ui.label(self.xkcd.comic_title.clone());
 
     }
 }
