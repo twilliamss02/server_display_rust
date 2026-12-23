@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 use std::fmt::Debug;
-use std::{env, io};
-use std::io::Bytes;
-use std::iter::Map;
+use std::{env};
+
 use dotenvy;
 use dotenvy::dotenv;
 use serde::{Deserialize};
@@ -112,26 +111,7 @@ pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<S
 
 }
 //Because initializing the client for pulling xkcd is so simple, we do not need a "return_xkcd_client()" function.
-pub async fn return_xkcd_request(client : reqwest::Client) -> Result<XkcdRequest, String> {
 
-    let mut response : XkcdRequest = client.get("https://xkcd.com/info.0.json").send()
-        .await
-        .map_err(|e| e.to_string())?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
-    let comic_image = reqwest::get(&response.img)
-        .await
-        .map_err(|e| e.to_string())?
-        .bytes()
-        .await
-        .map_err(|e| e.to_string())?;
-
-
-    println!("{:?}", response);
-
-    Ok(response)
-}
 
  
 

@@ -12,6 +12,7 @@ serde = { version = "1.0.230", features = ["derive", "std"] }
 reqwest = { version = "0.13.5", features = ["json"] }
 chrono = "0.4.46"
 anyhow = "1.0.105"
-iced_core = "0.14.0"
 egui = "0.38.1"
 eframe = "0.38.1"
+egui_extras = { version = "0.38.1", features = ["all_loaders"] }
+image = { version = "0.25.10", features = ["png"] }
