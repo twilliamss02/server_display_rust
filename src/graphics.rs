@@ -3,13 +3,15 @@ mod xkcd;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use egui;
-use egui::{FontData, FontInsert};
+use egui::{FontData, FontInsert, Vec2};
 use egui::SizeHint::Size;
 use egui_extras::StripBuilder;
 use tokio::time::timeout;
 use crate::graphics::xkcd::XkcdWindow;
 
 pub struct Application {
+    pub x : f32,
+    pub y : f32,
     xkcd: XkcdWindow
     // nasa : NasaWindow,
     // proxmox : ProxmoxWindow,
@@ -22,6 +24,8 @@ impl Application {
         egui_extras::install_image_loaders(&cc.egui_ctx);
         Application {
             xkcd: XkcdWindow::new(),
+            x : 0.0,
+            y : 0.0
         }
     }
     pub fn return_font() -> FontInsert {
@@ -35,10 +39,13 @@ impl Application {
 
 
 impl eframe::App for Application {
+    fn logic(&mut self, ctx: &egui::Context, _frame : &mut eframe::Frame) {
+        ctx.plugin_or_default::<egui_async::EguiAsyncPlugin>();
+    }
     fn ui(&mut self, ui : &mut egui::Ui, _frame: &mut eframe::Frame) {
         let window_size = ui.ctx().viewport_rect();
-        let x = window_size.max.x - window_size.min.x;
-        let y = window_size.max.y - window_size.min.y;
+        self.x = window_size.max.x - window_size.min.x;
+        self.y = window_size.max.y - window_size.min.y;
         // Top Panel (Title)
         egui::Panel::top("title").show(ui, |ui| {
 
@@ -48,7 +55,7 @@ impl eframe::App for Application {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 
                     if ui.button(egui::RichText::new("X").size(24.0).color(egui::Color32::LIGHT_RED)).clicked() {
-                        // let _ = self.xkcd.request_and_update().await?;
+                        let _ = self.xkcd.request_and_update();
 
                         // ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
                     }
@@ -56,11 +63,10 @@ impl eframe::App for Application {
             })
         });
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Max), |ui| {
-                self.xkcd.ui(ui, _frame);
+            ui.set_max_size(Vec2::from([1920.0,1000.0]));
 
+            self.xkcd.ui(ui, _frame);
 
-            })
         });
 
 
