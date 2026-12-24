@@ -3,7 +3,7 @@ mod xkcd;
 use std::time::Duration;
 use tokio::sync::mpsc;
 use egui;
-use egui::{FontData, FontInsert, Vec2};
+use egui::{Color32, FontData, FontInsert, RichText, Vec2};
 use egui::SizeHint::Size;
 use egui_extras::StripBuilder;
 use tokio::time::timeout;
@@ -60,8 +60,25 @@ impl eframe::App for Application {
                         // ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
                     }
                 })
-            })
+            });
+            ui.add_space(10.0);
         });
+
+
+
+        egui::Panel::left("left_panel").max_size(self.x * 0.9)
+            .frame(egui::Frame::new().stroke(5).corner_radius(5).fill(Color32::LIGHT_GRAY)
+            .show(ui, |ui| {
+                egui::Frame::new()
+
+                    .corner_radius(5)
+                    .inner_margin(10.0)
+                    .stroke(egui::Stroke::new(5f32, egui::Color32::PURPLE))
+                    .show(ui, |ui| {
+                        ui.monospace(RichText::new("Logging Terminal").color(egui::Color32::WHITE))
+                    });
+
+    });
         egui::CentralPanel::default().show(ui, |ui| {
             ui.set_max_size(Vec2::from([1920.0,1000.0]));
 
