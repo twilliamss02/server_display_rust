@@ -65,20 +65,27 @@ impl eframe::App for Application {
         });
 
 
-
-        egui::Panel::left("left_panel").max_size(self.x * 0.9)
-            .frame(egui::Frame::new().stroke(5).corner_radius(5).fill(Color32::LIGHT_GRAY)
+        // Left Panel; going to display "Logging Terminal"
+        let _ = egui::Panel::left("left_panel").max_size(self.x * 0.9)
+            .frame(egui::Frame::new()
+                .stroke(egui::Stroke::new(5.0,Color32::from_hex("#2E2E2D").expect("WRONG HEX CODE")))
+                .corner_radius(10.0)
+                .fill(Color32::DARK_GRAY))
             .show(ui, |ui| {
                 egui::Frame::new()
 
                     .corner_radius(5)
                     .inner_margin(10.0)
-                    .stroke(egui::Stroke::new(5f32, egui::Color32::PURPLE))
+                    .stroke(egui::Stroke::new(2f32, Color32::PURPLE))
+                    .fill(Color32::BLACK)
                     .show(ui, |ui| {
-                        ui.monospace(RichText::new("Logging Terminal").color(egui::Color32::WHITE))
-                    });
+                        egui::MenuBar::new().ui(ui, |ui| {
+                            ui.monospace(RichText::new("Logging Terminal").color(Color32::WHITE));
 
-    });
+                        })
+
+                    });
+        });
         egui::CentralPanel::default().show(ui, |ui| {
             ui.set_max_size(Vec2::from([1920.0,1000.0]));
 
