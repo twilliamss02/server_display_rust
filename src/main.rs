@@ -1,7 +1,6 @@
 use eframe::{egui, NativeOptions};
 use egui::ViewportBuilder;
 
-mod api;
 mod graphics;
 
 fn main() -> eframe::Result {

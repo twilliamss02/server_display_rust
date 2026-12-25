@@ -1,12 +1,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
-use egui::{include_image, Vec2};
-use egui::Role;
 use egui_async::Bind;
-use image::{image_dimensions, EncodableLayout};
+use image::{EncodableLayout};
 use reqwest::Client;
 
-use super::{egui, Application};
+use super::{egui};
 
 pub struct XkcdWindow {
     pub client : Client,
@@ -53,21 +51,17 @@ impl XkcdWindow {
 }
 impl eframe::App for XkcdWindow {
     fn ui(&mut self, ui : &mut egui::Ui, _frame : &mut eframe::Frame) {
-        ui.group(|ui| {
-            ui.set_max_size(Vec2::from([1920.0 * 0.35, 1080.0 * 0.5]));
-            ui.label(return_styled_text("COMIC_NUM"));
-            ui.label(return_styled_text("COMIC_TITLE"));
+        ui.vertical_centered(|ui| {
+            ui.label(return_styled_text("COMIC_TITLE").size(30.0));
             ui.image("https://imgs.xkcd.com/comics/observatory.png");
-
-            // ui.add_sized(Vec2::new(100f32,100f32),
-            //     egui::Image::from_uri("https://imgs.xkcd.com/comics/observatory.png"))
-
+            ui.label(return_styled_text("COMIC_NUM").size(30.0));
         });
+
     }
 }
 
 
 
 fn return_styled_text(text : impl Into<String>) -> egui::RichText{
-    egui::RichText::new(text).color(egui::Color32::WHITE).strong()
+    egui::RichText::new(text).color(egui::Color32::BLACK).strong().monospace()
 }
