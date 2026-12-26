@@ -1,4 +1,5 @@
-use egui::Color32;
+use dotenvy::from_path;
+use egui::{include_image, Color32};
 use crate::egui;
 
 
@@ -48,12 +49,11 @@ impl eframe::App for ProxmoxWindow {
 
 
 fn make_node_frame(ui: &mut egui::Ui,node_name : &str) {
-        egui::Frame::new()
-            .show(ui, |ui| {
+        ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
                 ui.take_available_width();
                 ui.set_max_size(egui::Vec2::new(ui.available_width() / 4.1, ui.available_height()));
                 ui.label("hi");
-                ui.add(egui::Image::from_uri(format!("assets/{}.png", node_name)));
+                ui.add(egui::Image::from_uri(format!("file://assets/{}", node_name)));
                 ui.label(return_styled_text("RAM"));
                 ui.label(return_styled_text("STATUS"));
                 ui.label(return_styled_text("OTHER"));

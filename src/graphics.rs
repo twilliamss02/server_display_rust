@@ -18,16 +18,27 @@ const COMMON_OUTER_MARGIN : f32 = 10f32;
 const COMMON_INNER_MARGIN : f32 = 10f32;
 const COMMON_STROKE_WIDTH : f32 = 5f32;
 const COMMON_CORNER_RADIUS : f32 = 15f32;
+
+
+pub struct ThemeStructure {
+    bg_primary : String,
+    bg_secondary : String,
+
+
+}
+enum Theme {
+    Dark(ThemeStructure),
+    Light(ThemeStructure),
+}
 pub struct Application {
+    pub theme : ThemeStructure,
     pub fonts : FontDefinitions,
     pub x : f32,
     pub y : f32,
-    xkcd: XkcdWindow,
+    xkcd_window: XkcdWindow,
     logging_window: LoggingWindow,
     nasa_window: NasaWindow,
     proxmox_window: ProxmoxWindow
-    // nasa : NasaWindow,
-    // proxmox : ProxmoxWindow,
     // spotify : SpotifyWindow,
 }
 
@@ -47,12 +58,18 @@ impl Application {
         egui_extras::install_image_loaders(&cc.egui_ctx);
         Application {
             fonts: fonts,
-            xkcd: XkcdWindow::new(),
+            xkcd_window: XkcdWindow::new(),
             logging_window : LoggingWindow::new(),
             nasa_window : NasaWindow::new(),
             proxmox_window : ProxmoxWindow::new(),
             x : 0.0,
-            y : 0.0
+            y : 0.0,
+
+            theme : ThemeStructure {
+                bg_primary: String::from("#3D3D3D"),
+                bg_secondary : String::from("#171717"),
+
+            }
         }
     }
 
@@ -65,7 +82,7 @@ impl eframe::App for Application {
     }
     fn ui(&mut self, ui : &mut egui::Ui, _frame: &mut eframe::Frame) {
         let window_size = ui.ctx().viewport_rect();
-        gradient(ui, Color32::from_hex("#2E2E2D").unwrap(), Color32::from_hex("#8F8F8D").unwrap());
+        gradient(ui, Color32::from_hex(self.theme.bg_primary.as_str()).unwrap(), Color32::from_hex(self.theme.bg_secondary.as_str()).unwrap());
 
 
 
@@ -104,11 +121,13 @@ impl eframe::App for Application {
 
             .frame(egui::Frame::new()
                 .outer_margin(COMMON_OUTER_MARGIN)
-                .corner_radius(COMMON_CORNER_RADIUS)
+                // .inner_margin(COMMON_INNER_MARGIN)
+                // .corner_radius(COMMON_CORNER_RADIUS)
                 .stroke(make_stroke(COMMON_STROKE_WIDTH, "#AAAAAA")))
+
             .show(ui, |ui| {
                 egui::Frame::new()
-                    .corner_radius(COMMON_CORNER_RADIUS)
+                    // .corner_radius(COMMON_CORNER_RADIUS)
                     .show(ui, |ui| {
                         gradient(ui, Color32::from_hex("#51AFB0").unwrap(), Color32::from_hex("#2C4B85").unwrap());
 
@@ -116,7 +135,7 @@ impl eframe::App for Application {
 
 
                     });
-                ui.allocate_space(ui.available_size());
+                // ui.allocate_space(ui.available_size());
 
             });
 
@@ -133,6 +152,7 @@ impl eframe::App for Application {
 
                     // TOP RIGHT WINDOW
                     egui::Frame::new()
+                        .outer_margin(COMMON_OUTER_MARGIN)
                         .inner_margin(COMMON_INNER_MARGIN)
                         .corner_radius(COMMON_CORNER_RADIUS)
                         .stroke(make_stroke(COMMON_STROKE_WIDTH, "#1B691E"))
@@ -148,6 +168,7 @@ impl eframe::App for Application {
                     // ui.separator();
                     // BOTTOM RIGHT WINDOW
                     egui::Frame::new()
+                        .outer_margin(COMMON_OUTER_MARGIN)
                         .inner_margin(COMMON_INNER_MARGIN)
                         .corner_radius(COMMON_CORNER_RADIUS)
                         .stroke(make_stroke(COMMON_STROKE_WIDTH, "#AAAAAA"))
@@ -164,6 +185,7 @@ impl eframe::App for Application {
 
         // MIDDLE TWO PANELS
         egui::CentralPanel::default()
+
 
             .frame(egui::Frame::new()
                 .inner_margin(COMMON_INNER_MARGIN)
@@ -184,7 +206,7 @@ impl eframe::App for Application {
 
                             ui.set_max_height(self.y / 2.5  );
 
-                            self.xkcd.ui(ui, _frame);
+                            self.xkcd_window.ui(ui, _frame);
                         });
                     // BOTTOM MIDDLE WINDOW
                     egui::Frame::new()
@@ -221,6 +243,7 @@ pub fn make_stroke(width : f32, hex : &str) -> Stroke {
 
 pub fn gradient(ui : &mut egui::Ui, top: Color32,bottom: Color32) {
     let mut mesh = egui::Mesh::default();
+    // let (rect, _response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ui.available_height()), egui::Sense::hover());
     let rect = ui.max_rect();
 
     mesh.colored_vertex(rect.left_top(), top);
@@ -230,7 +253,9 @@ pub fn gradient(ui : &mut egui::Ui, top: Color32,bottom: Color32) {
 
     mesh.add_triangle(0,1,2);
     mesh.add_triangle(1,3,2);
+    let painter = ui.painter().with_clip_rect(rect);
 
-    ui.painter().add(egui::Shape::mesh(mesh));
+    painter.add(egui::Shape::mesh(mesh));
+
 
 }
