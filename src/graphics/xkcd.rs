@@ -4,7 +4,7 @@ use egui_async::Bind;
 use image::{EncodableLayout};
 use reqwest::Client;
 
-use super::{egui};
+use super::{egui, Application, COMMON_INNER_MARGIN, COMMON_OUTER_MARGIN, make_stroke, COMMON_CORNER_RADIUS};
 
 pub struct XkcdWindow {
     pub client : Client,
@@ -52,9 +52,19 @@ impl XkcdWindow {
 impl eframe::App for XkcdWindow {
     fn ui(&mut self, ui : &mut egui::Ui, _frame : &mut eframe::Frame) {
         ui.vertical_centered(|ui| {
-            ui.label(return_styled_text("COMIC_TITLE").size(30.0));
-            ui.image("https://imgs.xkcd.com/comics/observatory.png");
-            ui.label(return_styled_text("COMIC_NUM").size(30.0));
+            ui.label(return_styled_text("COMIC_TITLE"));
+            ui.add_space(10.0);
+            // ui.horizontal() shrinks to fit its contents instead of filling width (vertical_centered fills width)
+            let response  = ui.add(egui::Image::from_uri("https://imgs.xkcd.com/comics/observatory.png"));
+
+            ui.painter().rect_stroke(
+                response.rect,
+                15.0,
+                make_stroke(15.0, "#AAAAAA"),
+                egui::StrokeKind::Middle);
+            ui.add_space(10.0);
+
+            ui.label(return_styled_text("COMIC_NUM"));
         });
 
     }
@@ -63,5 +73,5 @@ impl eframe::App for XkcdWindow {
 
 
 fn return_styled_text(text : impl Into<String>) -> egui::RichText{
-    egui::RichText::new(text).color(egui::Color32::BLACK).strong().monospace()
+    egui::RichText::new(text).color(egui::Color32::WHITE).strong().monospace().size(30.0)
 }

@@ -1,12 +1,16 @@
-mod xkcd;
+pub mod xkcd;
 pub mod logging;
+pub mod nasa;
+pub mod proxmox;
 
 use std::sync::Arc;
 
 use egui;
-use egui::{Color32, FontData, FontDefinitions, FontFamily, FontId, FontInsert, InsertFontFamily, RichText, Stroke, Vec2};
+use egui::{Color32, FontData, FontDefinitions, FontFamily, FontInsert, InsertFontFamily, RichText, Stroke, Vec2};
 
 use crate::graphics::logging::LoggingWindow;
+use crate::graphics::nasa::NasaWindow;
+use crate::graphics::proxmox::ProxmoxWindow;
 use crate::graphics::xkcd::XkcdWindow;
 
 
@@ -20,6 +24,8 @@ pub struct Application {
     pub y : f32,
     xkcd: XkcdWindow,
     logging_window: LoggingWindow,
+    nasa_window: NasaWindow,
+    proxmox_window: ProxmoxWindow
     // nasa : NasaWindow,
     // proxmox : ProxmoxWindow,
     // spotify : SpotifyWindow,
@@ -43,6 +49,8 @@ impl Application {
             fonts: fonts,
             xkcd: XkcdWindow::new(),
             logging_window : LoggingWindow::new(),
+            nasa_window : NasaWindow::new(),
+            proxmox_window : ProxmoxWindow::new(),
             x : 0.0,
             y : 0.0
         }
@@ -68,7 +76,7 @@ impl eframe::App for Application {
         self.y = window_size.max.y - window_size.min.y;
 
 
-        // Top Panel (Title)
+        // TOP PANEL (Title)
         egui::Panel::top("title")
             .show_separator_line(false)
             .show(ui, |ui| {
@@ -80,7 +88,6 @@ impl eframe::App for Application {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 
                     if ui.button(RichText::new("X").size(24.0).color(Color32::LIGHT_RED)).clicked() {
-                        let _ = self.xkcd.request_and_update();
 
                         // ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
                     }
@@ -96,15 +103,15 @@ impl eframe::App for Application {
             .show_separator_line(false)
 
             .frame(egui::Frame::new()
-                .inner_margin(COMMON_INNER_MARGIN)
+                .outer_margin(COMMON_OUTER_MARGIN)
                 .corner_radius(COMMON_CORNER_RADIUS)
-                .stroke(make_stroke(COMMON_STROKE_WIDTH, "#AAAAAA"))
-                .fill(Color32::BLACK))
+                .stroke(make_stroke(COMMON_STROKE_WIDTH, "#AAAAAA")))
             .show(ui, |ui| {
                 egui::Frame::new()
                     .corner_radius(COMMON_CORNER_RADIUS)
-                    .fill(Color32::BLACK)
                     .show(ui, |ui| {
+                        gradient(ui, Color32::from_hex("#51AFB0").unwrap(), Color32::from_hex("#2C4B85").unwrap());
+
                         self.logging_window.ui(ui, _frame);
 
 
@@ -119,10 +126,7 @@ impl eframe::App for Application {
 
             .frame(egui::Frame::new()
                 .inner_margin(COMMON_INNER_MARGIN)
-                .corner_radius(COMMON_CORNER_RADIUS)
-
-                // .fill(Color32::BLACK)
-                )
+                .corner_radius(COMMON_CORNER_RADIUS))
 
                 .show(ui, |ui| {
                     // ui.set_max_width(1000.0);
@@ -146,14 +150,14 @@ impl eframe::App for Application {
                     egui::Frame::new()
                         .inner_margin(COMMON_INNER_MARGIN)
                         .corner_radius(COMMON_CORNER_RADIUS)
-                        .stroke(make_stroke(COMMON_STROKE_WIDTH, "#E3A640"))
+                        .stroke(make_stroke(COMMON_STROKE_WIDTH, "#AAAAAA"))
                         .fill(Color32::PURPLE)
                         .show(ui, |ui| {
                             // ui.set_max_height(self.y / 1.9);
+                            self.proxmox_window.ui(ui, _frame);
+                            // ui.set_max_width(1080.0 / 3.0);
+                            ui.take_available_space();
 
-                            ui.label("TESSST");
-                            ui.take_available_height();
-                            ui.allocate_space(ui.available_size())
                         });
 
                 });
@@ -178,23 +182,26 @@ impl eframe::App for Application {
                         .show(ui, |ui| {
                             ui.take_available_width();
 
-                            ui.set_max_height(self.y / 1.9);
+                            ui.set_max_height(self.y / 2.5  );
 
                             self.xkcd.ui(ui, _frame);
                         });
                     // BOTTOM MIDDLE WINDOW
                     egui::Frame::new()
                         .outer_margin(COMMON_OUTER_MARGIN)
-                        .inner_margin(COMMON_INNER_MARGIN)
+                        .inner_margin(COMMON_INNER_MARGIN + 10.0)
                         .corner_radius(COMMON_CORNER_RADIUS)
-                        .fill(Color32::BLACK)
+                        .fill(Color32::from_hex("#9D53ED").unwrap())
                         .stroke(make_stroke(COMMON_STROKE_WIDTH, "#B05BB0"))
 
                         .show(ui, |ui| {
-                            ui.take_available_width();
 
-                            ui.set_max_height(self.y / 1.9);
-                            ui.label("TESSST");
+                            // ui.take_available_width();
+                            ui.take_available_space();
+
+                            self.nasa_window.ui(ui, _frame);
+
+
                         });
 
 
