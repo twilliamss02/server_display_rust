@@ -23,20 +23,34 @@ const COMMON_INNER_MARGIN : f32 = 10f32;
 const COMMON_STROKE_WIDTH : f32 = 5f32;
 const COMMON_CORNER_RADIUS : f32 = 15f32;
 
-
+// ALL FIELDS SHOULD BE HEX CODES.
 pub struct ThemeStructure {
+    // MAIN BG FILL COLORS
     bg_primary : &'static str,
     bg_secondary : &'static str,
+
+    // STROKE COLORS
     top_left_ol : &'static str,
     top_mid_ol : &'static str,
     top_right_ol : &'static str,
     bottom_mid_ol : &'static str,
     bottom_right_ol : &'static str,
 
+    // WINDOW FILL COLORS
     top_right_fill : &'static str,
     top_mid_fill : &'static str,
     bottom_right_fill : &'static str,
     bottom_mid_fill : &'static str,
+    logging_top_fill : &'static str,
+    logging_bottom_fill : &'static str,
+
+    // TEXT COLORS
+    main_title : &'static str,
+    title : &'static str,
+    heading : &'static str,
+    text : &'static str,
+
+
 
 
 }
@@ -54,9 +68,34 @@ const DARK_THEME: ThemeStructure = ThemeStructure {
     top_mid_fill: "#195761",
     bottom_right_fill: "#6B4512",
     bottom_mid_fill: "#3B206B",
+    logging_top_fill : "#002966",
+    logging_bottom_fill : "#000E24",
+    main_title : "#003D99",
+    title : "#FFFFFF",
+    heading : "#FFFFFF",
+    text : "#FFFFFF",
+};
+const DARK_ARCTIC_THEME : ThemeStructure = ThemeStructure {
+    bg_primary: "#000E24",
+    bg_secondary: "#000E24",
+    top_left_ol: "#66A3FF",
+    top_mid_ol: "#66A3FF",
+    top_right_ol: "#66A3FF",
+    bottom_mid_ol: "#66A3FF",
+    bottom_right_ol: "#66A3FF",
+    top_right_fill: "#002966",
+    top_mid_fill: "#002966",
+    bottom_right_fill: "#002966",
+    bottom_mid_fill: "#002966",
+    logging_top_fill: "#002966",
+    logging_bottom_fill: "#002966",
+    main_title : "#0052CC",
+    title : "#CCE0FF",
+    heading: "#99C2FF",
+    text: "#E5F0FF",
 };
 pub struct Application {
-    theme : ThemeStructure,
+    theme : &'static ThemeStructure,
     pub fonts : FontDefinitions,
     pub x : f32,
     pub y : f32,
@@ -70,6 +109,7 @@ pub struct Application {
 
 impl Application {
     pub fn new(cc: &eframe::CreationContext) -> Self {
+
         //MESSY FONT HANDLINGS
         let mut fonts = FontDefinitions::default();
         // fonts.font_data.insert(
@@ -81,14 +121,16 @@ impl Application {
         //     vec!["app_bold"]);
 
         // egui_extras::install_image_loaders(&cc.egui_ctx);
+
+        let theme = &DARK_ARCTIC_THEME;
         Application {
-            theme : DARK_THEME,
+            theme : theme,
             fonts: fonts,
-            xkcd_window: XkcdWindow::new(),
-            logging_window : LoggingWindow::new(),
-            nasa_window : NasaWindow::new(),
-            proxmox_window : ProxmoxWindow::new(),
-            spotify_window : SpotifyWindow::new(),
+            xkcd_window: XkcdWindow::new(theme),
+            logging_window : LoggingWindow::new(theme),
+            nasa_window : NasaWindow::new(theme),
+            proxmox_window : ProxmoxWindow::new(theme),
+            spotify_window : SpotifyWindow::new(theme),
             x : 0.0,
             y : 0.0,
 
@@ -122,7 +164,7 @@ impl eframe::App for Application {
 
 
             egui::MenuBar::new().ui(ui, |ui| {
-                ui.monospace(RichText::new("seRveR display v2").size(24.0).color(Color32::LIGHT_GREEN).italics());
+                ui.monospace(RichText::new("seRveR display v2").size(24.0).color(Color32::from_hex(self.theme.main_title).unwrap()).italics());
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 
@@ -143,23 +185,27 @@ impl eframe::App for Application {
 
             .frame(egui::Frame::new()
                 .outer_margin(COMMON_OUTER_MARGIN)
+                .corner_radius(COMMON_CORNER_RADIUS)
+                .fill(Color32::from_hex(self.theme.logging_top_fill).unwrap())
 
                 .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_left_ol)))
 
                 // Does not have a .fill() because it will be a gradient.
-            // .inner_margin(COMMON_INNER_MARGIN)
-            // .corner_radius(COMMON_CORNER_RADIUS)
+
 
             .show(ui, |ui| {
-                egui::Frame::new()
-                    // .corner_radius(COMMON_CORNER_RADIUS)
-                    .show(ui, |ui| {
-                        gradient(ui, Color32::from_hex("#51AFB0").unwrap(), Color32::from_hex("#2C4B85").unwrap());
-
-                        self.logging_window.ui(ui, _frame);
-
-
-                    });
+                self.logging_window.ui(ui, _frame);
+                // egui::Frame::new()
+                    // .outer_margin(COMMON_OUTER_MARGIN)
+                    // .inner_margin(COMMON_INNER_MARGIN)
+                    // // .corner_radius(COMMON_CORNER_RADIUS)
+                    // .show(ui, |ui| {
+                    //     // gradient(ui, Color32::from_hex(self.theme.logging_top_fill).unwrap(), Color32::from_hex(self.theme.logging_bottom_fill).unwrap());
+                    //
+                    //     self.logging_window.ui(ui, _frame);
+                    //
+                    //
+                    // });
                 // ui.allocate_space(ui.available_size());
 
             });
@@ -169,8 +215,9 @@ impl eframe::App for Application {
             .show_separator_line(false)
 
             .frame(egui::Frame::new()
-                .inner_margin(COMMON_INNER_MARGIN)
-                .corner_radius(COMMON_CORNER_RADIUS))
+                // .inner_margin(COMMON_INNER_MARGIN)
+                // .corner_radius(COMMON_CORNER_RADIUS)
+            )
 
                 .show(ui, |ui| {
                     // ui.set_max_width(1000.0);
@@ -179,12 +226,14 @@ impl eframe::App for Application {
                     // TOP RIGHT WINDOW
                     egui::Frame::new()
                         .outer_margin(COMMON_OUTER_MARGIN)
-                        .inner_margin(COMMON_INNER_MARGIN)
+                        .inner_margin(COMMON_INNER_MARGIN + 20.0)
                         .corner_radius(COMMON_CORNER_RADIUS)
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_right_ol))
                         .fill(Color32::from_hex(self.theme.top_right_fill).unwrap())
 
                         .show(ui, |ui| {
+                            ui.set_max_height(self.y / 2.5  );
+
 
                             self.spotify_window.ui(ui, _frame);
 
@@ -212,8 +261,9 @@ impl eframe::App for Application {
 
 
             .frame(egui::Frame::new()
-                .inner_margin(COMMON_INNER_MARGIN)
-                .corner_radius(COMMON_CORNER_RADIUS))
+                // .inner_margin(COMMON_INNER_MARGIN)
+                // .outer_margin(COMMON_OUTER_MARGIN)
+            )
 
                 .show(ui, |ui| {
 
@@ -224,10 +274,9 @@ impl eframe::App for Application {
                         .corner_radius(COMMON_CORNER_RADIUS)
                         .fill(Color32::from_hex(self.theme.top_mid_fill).unwrap())
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_mid_ol))
-
                         .show(ui, |ui| {
-                            ui.take_available_width();
-
+                            // ui.take_available_width();
+                            //
                             ui.set_max_height(self.y / 2.5  );
 
                             self.xkcd_window.ui(ui, _frame);
@@ -242,9 +291,9 @@ impl eframe::App for Application {
                         .show(ui, |ui| {
 
                             // ui.take_available_width();
-                            ui.take_available_space();
 
                             self.nasa_window.ui(ui, _frame);
+                            ui.take_available_space();
 
 
                         });

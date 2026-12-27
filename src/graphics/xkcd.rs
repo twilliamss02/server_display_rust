@@ -4,9 +4,10 @@ use egui_async::Bind;
 use image::{EncodableLayout};
 use reqwest::Client;
 
-use super::{egui, Application, COMMON_INNER_MARGIN, COMMON_OUTER_MARGIN, make_stroke, COMMON_CORNER_RADIUS};
+use super::{egui, Application, COMMON_INNER_MARGIN, COMMON_OUTER_MARGIN, make_stroke, COMMON_CORNER_RADIUS, ThemeStructure};
 
 pub struct XkcdWindow {
+    theme : &'static ThemeStructure,
     pub client : Client,
     pub data : HashMap<String, String>,
     pub img : Arc<[u8]>,
@@ -18,14 +19,18 @@ pub struct XkcdWindow {
 
 
 impl XkcdWindow {
-    pub fn new() -> XkcdWindow {
+    pub fn new(theme : &'static ThemeStructure) -> XkcdWindow {
         XkcdWindow {
+            theme,
             client : Client::new(),
             data : HashMap::new(),
             img : Arc::from([1]),
             request_bind: Bind::new(true),
 
         }
+    }
+    fn return_styled_text(&self, text : impl Into<String>) -> egui::RichText{
+        egui::RichText::new(text).color(egui::Color32::from_hex(self.theme.text).unwrap()).strong().monospace().size(30.0)
     }
 
     pub async fn request_and_update(& mut self) -> Result<(), reqwest::Error> {
@@ -52,7 +57,7 @@ impl XkcdWindow {
 impl eframe::App for XkcdWindow {
     fn ui(&mut self, ui : &mut egui::Ui, _frame : &mut eframe::Frame) {
         ui.vertical_centered(|ui| {
-            ui.label(return_styled_text("COMIC_TITLE"));
+            ui.label(self.return_styled_text("COMIC_TITLE"));
             ui.add_space(10.0);
             // ui.horizontal() shrinks to fit its contents instead of filling width (vertical_centered fills width)
             let response  = ui.add(egui::Image::from_uri("https://imgs.xkcd.com/comics/observatory.png"));
@@ -60,11 +65,11 @@ impl eframe::App for XkcdWindow {
             ui.painter().rect_stroke(
                 response.rect,
                 15.0,
-                make_stroke(15.0, "#AAAAAA"),
+                make_stroke(15.0, self.theme.heading),
                 egui::StrokeKind::Middle);
             ui.add_space(10.0);
 
-            ui.label(return_styled_text("COMIC_NUM"));
+            ui.label(self.return_styled_text("COMIC_NUM"));
         });
 
     }
@@ -72,6 +77,4 @@ impl eframe::App for XkcdWindow {
 
 
 
-fn return_styled_text(text : impl Into<String>) -> egui::RichText{
-    egui::RichText::new(text).color(egui::Color32::WHITE).strong().monospace().size(30.0)
-}
+
