@@ -2,6 +2,7 @@ pub mod xkcd;
 pub mod logging;
 pub mod nasa;
 pub mod proxmox;
+mod spotify;
 
 use std::sync::Arc;
 
@@ -11,9 +12,12 @@ use egui::{Color32, FontData, FontDefinitions, FontFamily, FontInsert, InsertFon
 use crate::graphics::logging::LoggingWindow;
 use crate::graphics::nasa::NasaWindow;
 use crate::graphics::proxmox::ProxmoxWindow;
+use crate::graphics::spotify::SpotifyWindow;
 use crate::graphics::xkcd::XkcdWindow;
 
+pub enum Window {
 
+}
 const COMMON_OUTER_MARGIN : f32 = 10f32;
 const COMMON_INNER_MARGIN : f32 = 10f32;
 const COMMON_STROKE_WIDTH : f32 = 5f32;
@@ -21,25 +25,46 @@ const COMMON_CORNER_RADIUS : f32 = 15f32;
 
 
 pub struct ThemeStructure {
-    bg_primary : String,
-    bg_secondary : String,
+    bg_primary : &'static str,
+    bg_secondary : &'static str,
+    top_left_ol : &'static str,
+    top_mid_ol : &'static str,
+    top_right_ol : &'static str,
+    bottom_mid_ol : &'static str,
+    bottom_right_ol : &'static str,
+
+    top_right_fill : &'static str,
+    top_mid_fill : &'static str,
+    bottom_right_fill : &'static str,
+    bottom_mid_fill : &'static str,
 
 
 }
-enum Theme {
-    Dark(ThemeStructure),
-    Light(ThemeStructure),
-}
+
+
+const DARK_THEME: ThemeStructure = ThemeStructure {
+    bg_primary : "#4A4646",
+    bg_secondary : "#252829",
+    top_left_ol : "#CCCCCC",
+    top_mid_ol: "#CCCCCC",
+    top_right_ol: "#CCCCCC",
+    bottom_mid_ol: "#CCCCCC",
+    bottom_right_ol: "#CCCCCC",
+    top_right_fill: "#AAAAAA",
+    top_mid_fill: "#195761",
+    bottom_right_fill: "#6B4512",
+    bottom_mid_fill: "#3B206B",
+};
 pub struct Application {
-    pub theme : ThemeStructure,
+    theme : ThemeStructure,
     pub fonts : FontDefinitions,
     pub x : f32,
     pub y : f32,
     xkcd_window: XkcdWindow,
     logging_window: LoggingWindow,
     nasa_window: NasaWindow,
-    proxmox_window: ProxmoxWindow
-    // spotify : SpotifyWindow,
+    proxmox_window: ProxmoxWindow,
+    spotify_window: SpotifyWindow,
 }
 
 
@@ -47,29 +72,26 @@ impl Application {
     pub fn new(cc: &eframe::CreationContext) -> Self {
         //MESSY FONT HANDLINGS
         let mut fonts = FontDefinitions::default();
-        fonts.font_data.insert(
-            "app_bold".to_owned(),
-            Arc::from(FontData::from_static(include_bytes!("../assets/jb_reg.ttf"))));
+        // fonts.font_data.insert(
+        //     "app_bold".to_owned(),
+        //     Arc::from(FontData::from_static(include_bytes!("../assets/jb_reg.ttf"))));
+        //
+        // fonts.families.insert(
+        //     FontFamily::Name(Arc::from("jb_bold")),
+        //     vec!["app_bold"]);
 
-        fonts.families.insert(
-            FontFamily::Name(Arc::from("jb_bold")),
-            vec!["app_bold".to_string()]);
-
-        egui_extras::install_image_loaders(&cc.egui_ctx);
+        // egui_extras::install_image_loaders(&cc.egui_ctx);
         Application {
+            theme : DARK_THEME,
             fonts: fonts,
             xkcd_window: XkcdWindow::new(),
             logging_window : LoggingWindow::new(),
             nasa_window : NasaWindow::new(),
             proxmox_window : ProxmoxWindow::new(),
+            spotify_window : SpotifyWindow::new(),
             x : 0.0,
             y : 0.0,
 
-            theme : ThemeStructure {
-                bg_primary: String::from("#3D3D3D"),
-                bg_secondary : String::from("#171717"),
-
-            }
         }
     }
 
@@ -82,7 +104,7 @@ impl eframe::App for Application {
     }
     fn ui(&mut self, ui : &mut egui::Ui, _frame: &mut eframe::Frame) {
         let window_size = ui.ctx().viewport_rect();
-        gradient(ui, Color32::from_hex(self.theme.bg_primary.as_str()).unwrap(), Color32::from_hex(self.theme.bg_secondary.as_str()).unwrap());
+        gradient(ui, Color32::from_hex(self.theme.bg_primary).unwrap(), Color32::from_hex(self.theme.bg_secondary).unwrap());
 
 
 
@@ -121,9 +143,12 @@ impl eframe::App for Application {
 
             .frame(egui::Frame::new()
                 .outer_margin(COMMON_OUTER_MARGIN)
-                // .inner_margin(COMMON_INNER_MARGIN)
-                // .corner_radius(COMMON_CORNER_RADIUS)
-                .stroke(make_stroke(COMMON_STROKE_WIDTH, "#AAAAAA")))
+
+                .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_left_ol)))
+
+                // Does not have a .fill() because it will be a gradient.
+            // .inner_margin(COMMON_INNER_MARGIN)
+            // .corner_radius(COMMON_CORNER_RADIUS)
 
             .show(ui, |ui| {
                 egui::Frame::new()
@@ -150,19 +175,18 @@ impl eframe::App for Application {
                 .show(ui, |ui| {
                     // ui.set_max_width(1000.0);
 
+
                     // TOP RIGHT WINDOW
                     egui::Frame::new()
                         .outer_margin(COMMON_OUTER_MARGIN)
                         .inner_margin(COMMON_INNER_MARGIN)
                         .corner_radius(COMMON_CORNER_RADIUS)
-                        .stroke(make_stroke(COMMON_STROKE_WIDTH, "#1B691E"))
-                        .fill(Color32::BLUE)
+                        .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_right_ol))
+                        .fill(Color32::from_hex(self.theme.top_right_fill).unwrap())
 
                         .show(ui, |ui| {
-                            ui.set_max_height(self.y / 1.9);
 
-                            ui.label("TEEEESTT two");
-                            ui.allocate_space(ui.available_size())
+                            self.spotify_window.ui(ui, _frame);
 
                         });
                     // ui.separator();
@@ -171,8 +195,8 @@ impl eframe::App for Application {
                         .outer_margin(COMMON_OUTER_MARGIN)
                         .inner_margin(COMMON_INNER_MARGIN)
                         .corner_radius(COMMON_CORNER_RADIUS)
-                        .stroke(make_stroke(COMMON_STROKE_WIDTH, "#AAAAAA"))
-                        .fill(Color32::PURPLE)
+                        .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.bottom_right_ol))
+                        .fill(Color32::from_hex(self.theme.bottom_right_fill).unwrap())
                         .show(ui, |ui| {
                             // ui.set_max_height(self.y / 1.9);
                             self.proxmox_window.ui(ui, _frame);
@@ -196,10 +220,10 @@ impl eframe::App for Application {
                     // TOP MIDDLE WINDOW
                     egui::Frame::new()
                         .outer_margin(COMMON_OUTER_MARGIN)
-                        .inner_margin(COMMON_INNER_MARGIN)
+                        .inner_margin(COMMON_INNER_MARGIN + 20.0)
                         .corner_radius(COMMON_CORNER_RADIUS)
-                        .fill(Color32::from_hex("#E5D0AA").expect("HEX CODE ERROR"))
-                        .stroke(make_stroke(COMMON_STROKE_WIDTH, "#FFFFFF"))
+                        .fill(Color32::from_hex(self.theme.top_mid_fill).unwrap())
+                        .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_mid_ol))
 
                         .show(ui, |ui| {
                             ui.take_available_width();
@@ -211,11 +235,10 @@ impl eframe::App for Application {
                     // BOTTOM MIDDLE WINDOW
                     egui::Frame::new()
                         .outer_margin(COMMON_OUTER_MARGIN)
-                        .inner_margin(COMMON_INNER_MARGIN + 10.0)
+                        .inner_margin(COMMON_INNER_MARGIN + 20.0)
                         .corner_radius(COMMON_CORNER_RADIUS)
-                        .fill(Color32::from_hex("#9D53ED").unwrap())
-                        .stroke(make_stroke(COMMON_STROKE_WIDTH, "#B05BB0"))
-
+                        .fill(Color32::from_hex(self.theme.bottom_mid_fill).unwrap())
+                        .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.bottom_mid_ol))
                         .show(ui, |ui| {
 
                             // ui.take_available_width();

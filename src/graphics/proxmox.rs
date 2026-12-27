@@ -53,7 +53,7 @@ fn make_node_frame(ui: &mut egui::Ui,node_name : &str) {
                 ui.take_available_width();
                 ui.set_max_size(egui::Vec2::new(ui.available_width() / 4.1, ui.available_height()));
                 ui.label("hi");
-                ui.add(egui::Image::from_uri(format!("file://assets/{}", node_name)));
+                ui.add(egui::Image::from_uri(format!("file://assets/{}.png", node_name)));
                 ui.label(return_styled_text("RAM"));
                 ui.label(return_styled_text("STATUS"));
                 ui.label(return_styled_text("OTHER"));
