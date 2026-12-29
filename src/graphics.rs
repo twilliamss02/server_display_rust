@@ -2,22 +2,22 @@ pub mod xkcd;
 pub mod logging;
 pub mod nasa;
 pub mod proxmox;
-mod spotify;
+pub mod spotify;
+pub mod api_connector;
 
-use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, Sender};
 
 use egui;
-use egui::{Color32, FontData, FontDefinitions, FontFamily, FontInsert, InsertFontFamily, RichText, Stroke, Vec2};
+use egui::{Color32, FontDefinitions,RichText, Stroke,};
 
+use tokio::runtime::Runtime;
 use crate::graphics::logging::LoggingWindow;
 use crate::graphics::nasa::NasaWindow;
 use crate::graphics::proxmox::ProxmoxWindow;
 use crate::graphics::spotify::SpotifyWindow;
 use crate::graphics::xkcd::XkcdWindow;
 
-pub enum Window {
 
-}
 const COMMON_OUTER_MARGIN : f32 = 10f32;
 const COMMON_INNER_MARGIN : f32 = 10f32;
 const COMMON_STROKE_WIDTH : f32 = 5f32;
@@ -57,7 +57,7 @@ pub struct ThemeStructure {
 
 
 const DARK_THEME: ThemeStructure = ThemeStructure {
-    bg_primary : "#4A4646",
+    bg_primary : "#2C2C2C",
     bg_secondary : "#252829",
     top_left_ol : "#CCCCCC",
     top_mid_ol: "#CCCCCC",
@@ -66,7 +66,7 @@ const DARK_THEME: ThemeStructure = ThemeStructure {
     bottom_right_ol: "#CCCCCC",
     top_right_fill: "#AAAAAA",
     top_mid_fill: "#195761",
-    bottom_right_fill: "#6B4512",
+    bottom_right_fill: "#171111",
     bottom_mid_fill: "#3B206B",
     logging_top_fill : "#002966",
     logging_bottom_fill : "#000E24",
@@ -94,46 +94,54 @@ const DARK_ARCTIC_THEME : ThemeStructure = ThemeStructure {
     heading: "#99C2FF",
     text: "#E5F0FF",
 };
+
+
+
 pub struct Application {
-    theme : &'static ThemeStructure,
     pub fonts : FontDefinitions,
     pub x : f32,
     pub y : f32,
-    xkcd_window: XkcdWindow,
-    logging_window: LoggingWindow,
-    nasa_window: NasaWindow,
-    proxmox_window: ProxmoxWindow,
-    spotify_window: SpotifyWindow,
+    pub theme : &'static ThemeStructure,
+    pub xkcd_window: XkcdWindow,
+    pub logging_window: LoggingWindow,
+    pub nasa_window: NasaWindow,
+    pub proxmox_window: ProxmoxWindow,
+    pub spotify_window: SpotifyWindow,
+    pub tx : Sender<Result<String, String>>,
+    pub rx: Receiver<Result<String, String>>,
+    pub rt : Runtime,
+    pub loading : bool,
 }
 
 
 impl Application {
-    pub fn new(cc: &eframe::CreationContext) -> Self {
+    pub async fn new(cc: &eframe::CreationContext<'_>) -> Self {
 
         //MESSY FONT HANDLINGS
         let mut fonts = FontDefinitions::default();
-        // fonts.font_data.insert(
-        //     "app_bold".to_owned(),
-        //     Arc::from(FontData::from_static(include_bytes!("../assets/jb_reg.ttf"))));
-        //
-        // fonts.families.insert(
-        //     FontFamily::Name(Arc::from("jb_bold")),
-        //     vec!["app_bold"]);
 
-        // egui_extras::install_image_loaders(&cc.egui_ctx);
+        let (tx, rx) = mpsc::channel();
+        let rt = Runtime::new().expect("ERROR CREATING RUNTIME");
+
+
+
 
         let theme = &DARK_ARCTIC_THEME;
         Application {
-            theme : theme,
-            fonts: fonts,
+            tx,
+            rx,
+            theme,
+            fonts,
             xkcd_window: XkcdWindow::new(theme),
             logging_window : LoggingWindow::new(theme),
             nasa_window : NasaWindow::new(theme),
             proxmox_window : ProxmoxWindow::new(theme),
-            spotify_window : SpotifyWindow::new(theme),
+            spotify_window : SpotifyWindow::new(theme).await,
             x : 0.0,
             y : 0.0,
+            loading : false,
 
+            rt,
         }
     }
 
@@ -141,10 +149,13 @@ impl Application {
 
 
 impl eframe::App for Application {
+
     fn logic(&mut self, ctx: &egui::Context, _frame : &mut eframe::Frame) {
         ctx.plugin_or_default::<egui_async::EguiAsyncPlugin>();
     }
     fn ui(&mut self, ui : &mut egui::Ui, _frame: &mut eframe::Frame) {
+
+
         let window_size = ui.ctx().viewport_rect();
         gradient(ui, Color32::from_hex(self.theme.bg_primary).unwrap(), Color32::from_hex(self.theme.bg_secondary).unwrap());
 
@@ -171,6 +182,9 @@ impl eframe::App for Application {
                     if ui.button(RichText::new("X").size(24.0).color(Color32::LIGHT_RED)).clicked() {
 
                         // ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
+                        self.xkcd_window.fetch(&ui.ctx());
+                        self.nasa_window.fetch(&ui.ctx());
+                        self.spotify_window.fetch(&ui.ctx());
                     }
                 })
             });
@@ -230,7 +244,6 @@ impl eframe::App for Application {
                         .corner_radius(COMMON_CORNER_RADIUS)
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_right_ol))
                         .fill(Color32::from_hex(self.theme.top_right_fill).unwrap())
-
                         .show(ui, |ui| {
                             ui.set_max_height(self.y / 2.5  );
 
@@ -257,7 +270,7 @@ impl eframe::App for Application {
                 });
 
         // MIDDLE TWO PANELS
-        egui::CentralPanel::default()
+        egui::CentralPanel::no_frame()
 
 
             .frame(egui::Frame::new()
@@ -277,7 +290,7 @@ impl eframe::App for Application {
                         .show(ui, |ui| {
                             // ui.take_available_width();
                             //
-                            ui.set_max_height(self.y / 2.5  );
+                            ui.set_max_height(self.y / 3.0);
 
                             self.xkcd_window.ui(ui, _frame);
                         });
@@ -293,7 +306,7 @@ impl eframe::App for Application {
                             // ui.take_available_width();
 
                             self.nasa_window.ui(ui, _frame);
-                            ui.take_available_space();
+                            // ui.take_available_space();
 
 
                         });

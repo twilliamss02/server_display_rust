@@ -1,12 +1,13 @@
 use std::collections::HashMap;
 use std::fmt::Debug;
 use std::{env};
-
 use dotenvy;
 use dotenvy::dotenv;
 use serde::{Deserialize};
 use chrono;
 
+use ehttp;
+use ehttp::Response;
 // For Spotify
 use rspotify;
 use rspotify::clients::OAuthClient;
@@ -14,7 +15,9 @@ use rspotify::{scopes, AuthCodeSpotify};
 
 //For Nasa
 use reqwest;
-use reqwest::{Client, ClientBuilder, RequestBuilder, Url};
+use reqwest::{Client, RequestBuilder, Url};
+use serde_json::Value;
+use crate::graphics::Application;
 //For Proxmox
 
 #[derive(Default, Debug)]
@@ -64,15 +67,33 @@ pub struct Node {
 }
 
 
-#[derive(Deserialize,Debug)]
-pub struct XkcdRequest {
-    pub num: i16,
-    pub title: String,
-    pub img: String,
-    
-    // #[serde(skip_deserializing, default = "xkcd_default_handle")]
-}
 
+pub fn return_formatted_json(response: Result<Response, ehttp::Error>) -> HashMap<String, String> {
+    let raw = serde_json::from_str::<HashMap<String, Value>>(response.unwrap().text().unwrap());
+
+
+
+    let data : Result<HashMap<String, Value>, serde_json::Error> = match raw {
+        Ok(d) => {Ok(d)},
+        Err(e) => {
+            let mut x = HashMap::new();
+            x.insert(String::from("success"), Value::String("false".to_string()));
+            Ok(x)
+        }
+    };
+
+    let mut parsed : HashMap<String, String> = data.unwrap().into_iter().map(|(k,v)| {
+        let val_str = match v {
+            Value::String(s) => s,
+            other => other.to_string(),
+        };
+        (k, val_str)
+    })
+        .collect();
+    parsed.insert(String::from("success"), String::from("true"));
+
+    parsed
+}
 
 fn return_ram_status(usage_ratio : f32) -> RamStatus {
     if usage_ratio < 0.6 { RamStatus::Low } else if usage_ratio < 80.0 { RamStatus::Medium } else { RamStatus::High }
@@ -80,42 +101,30 @@ fn return_ram_status(usage_ratio : f32) -> RamStatus {
 
 
 
-pub async fn return_nasa_request() -> Result<NasaRequest, Box<dyn std::error::Error>> {
-    dotenv()?;
-    let mut nasa_url : String = env::var("NASA_APOD_URL")?;
-    nasa_url.push_str(&chrono::Local::now().date_naive().to_string().as_str()[2..].replace("-", ""));
-
-    let client = reqwest::Client::new();
-    let response : NasaRequest  = client.get(nasa_url).send().await?.json().await?;
 
 
+
+
+
+pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<String, HashMap<String, String>>, Box<dyn std::error::Error>> {
+    let response= client.send().await?.json::<HashMap<String, HashMap<String, String>>>().await?;
+
+    // for node_info in &response.data {
+    //     node_collection.insert(node_info.node.to_owned(), node_info.clone());
+    //
+    // }
     Ok(response)
 
 
-}
-
-
-pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<String, Node>, Box<dyn std::error::Error>> {
-    let mut node_collection : HashMap<String, Node> = HashMap::new();
-    let response : DataCenterRequest = client.send().await?.json().await?;
-
-    for node_info in &response.data {
-        node_collection.insert(node_info.node.to_owned(), node_info.clone());
-
-    }
-    Ok(node_collection)
-
-
 
 
 
 }
-//Because initializing the client for pulling xkcd is so simple, we do not need a "return_xkcd_client()" function.
 
 
  
 
-pub async fn return_spotify_client() -> Result<AuthCodeSpotify, Box<dyn std::error::Error>> {
+pub async fn return_spotify_client() -> Result<AuthCodeSpotify, rspotify::ClientError> {
     dotenv()
         .expect("ERROR LOADING .ENV! CHECK IF EXISTS.");
     let credentials = rspotify::Credentials::from_env()
@@ -140,35 +149,35 @@ pub async fn return_spotify_client() -> Result<AuthCodeSpotify, Box<dyn std::err
 
 
 }
-pub async fn return_spotify_request(client : &AuthCodeSpotify) -> Result<SpotifyRequest, Box<dyn std::error::Error>> {
+pub async fn return_spotify_request(client : &AuthCodeSpotify) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
 
 
     // Attempt to get currently playing item. Will return Ok("null") if nothing is playing.
     let crpl = client.current_user_playing_item().await?;
-
-    let currently_playing : SpotifyRequest = {
+    let currently_playing = {
         match &crpl {
             Some(t) => {
                 // turning struct into string, then initializing json obj from that string.
                 let full_data: serde_json::Value = serde_json::from_str(&serde_json::to_string(&t)?)?;
                 println!("{:#?}", &full_data);
-                SpotifyRequest {
-                    track_name: full_data["item"]["name"].to_string(),
-                    track_image_link: full_data["item"]["images"][0]["url"].to_string(),
-                    duration_ms : full_data["item"]["duration_ms"].as_u64().unwrap() as u16,
-                    progress_ms : full_data["progress_ms"].as_u64().unwrap() as u16,
-                    artist_name : full_data["item"]["artists"][0]["name"].to_string(),
-                    album_name : full_data["item"]["album"]["name"].to_string(),
-                }
+                let mut returning_map : HashMap<String, String> = HashMap::new();
+
+                returning_map.insert("success".to_string(), "true".to_string());
+                returning_map.insert("track_name".to_string(), full_data["item"]["name"].to_string());
+                returning_map.insert("track_image_link".to_string(), full_data["item"]["images"][0]["url"].to_string());
+                returning_map.insert("duration_ms".to_string(), full_data["item"]["duration_ms"].to_string());
+                returning_map.insert("progress_ms".to_string(), full_data["progress_ms"].to_string());
+                returning_map.insert("artist_name".to_string(), full_data["item"]["artists"][0]["name"].to_string());
+                returning_map.insert("album_name".to_string(), full_data["item"]["album"]["name"].to_string());
+                returning_map
 
             }
             // Default data; if nothing is playing or another condition.
             //TODO: Verify local file compatibility
             _ => {
-                SpotifyRequest {
-                    track_name: "Nothing is playing right now...".to_string(),
-                    ..SpotifyRequest::default()
-                }
+                let mut returning_map : HashMap<String, String> = HashMap::new();
+                returning_map.insert("success".to_string(), "false".to_string());
+                returning_map
             }
 
         }

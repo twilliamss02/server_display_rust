@@ -1,20 +1,74 @@
+use std::collections::HashMap;
+use std::sync::mpsc::{channel, Receiver, Sender};
 use egui::Color32;
-use crate::egui;
+use crate::{api, egui};
 use crate::graphics::{make_stroke, COMMON_CORNER_RADIUS, ThemeStructure};
 use dominant_color_rs::{dominant_color, Settings, dominant_colors};
+use rspotify::AuthCodeSpotify;
+use futures::executor::block_on;
+use tokio::task::JoinHandle;
 
 pub struct SpotifyWindow {
     theme : &'static ThemeStructure,
+    tx : Sender<HashMap<String,String>>,
+    rx : Receiver<HashMap<String,String>>,
+    is_loading : bool,
+    client : Result<AuthCodeSpotify,rspotify::ClientError>,
+    pub track_name : String,
+    pub album_name : String,
+    pub artist_name : String,
+    pub track_image_link : String,
+    pub progress_ms : String,
+    pub duration_ms : String,
+    success : bool,
 
 }
 
 impl SpotifyWindow {
-    pub fn new(theme : &'static ThemeStructure) -> Self {
-        SpotifyWindow {
-            theme,
+    pub async fn new(theme : &'static ThemeStructure) -> Self {
+        let client_handle = tokio::spawn(api::return_spotify_client());
 
+        let client = client_handle.await.unwrap();
+        let (tx, rx) = channel();
+        SpotifyWindow {
+            client,
+            track_name: "".to_string(),
+            album_name: "".to_string(),
+            artist_name: "".to_string(),
+            track_image_link: "".to_string(),
+            progress_ms: "".to_string(),
+            theme,
+            tx,
+            rx,
+            is_loading : false,
+            success : false,
+
+            duration_ms: "".to_string(),
+        }
+    }
+    pub async fn fetch(&mut self, ctx : &egui::Context) {
+        self.is_loading = true;
+        let tx = self.tx.clone();
+        let ctx = ctx.clone();
+        if let Ok(client) = &self.client {
+            let result = api::return_spotify_request(&client).await;
+            match result {
+                Ok(x) => {
+                    self.track_name = x["track_name"].clone();
+                    self.track_image_link = x["track_image_link"].clone();
+                    self.duration_ms = x["duration_ms"].clone();
+                    self.progress_ms = x["progress_ms"].clone();
+                    self.artist_name = x["artist_name"].clone();
+                    self.album_name = x["album_name"].clone();
+                    self.success = x["success"].parse().unwrap_or(false);
+
+                }
+                Err(e) => {}
+            }
 
         }
+
+
     }
     fn return_styled_text(&self,text : &str) -> egui::RichText {
         egui::RichText::new(text).color(Color32::from_hex(self.theme.text).unwrap()).monospace().size(30.0)
@@ -34,36 +88,47 @@ impl eframe::App for SpotifyWindow {
             columns[0].add_space(100.0);
 
             // First column; the track image.
-            let response = columns[0].add(egui::Image::from_uri("https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/december/winter_sh2106.jpg"));
-            columns[0].painter().rect_stroke(
-                response.rect,
-                15.0,
-                make_stroke(15.0, self.theme.heading),
-                egui::StrokeKind::Middle);
-            columns[0].add_space(100.0);
+            columns[0].with_layout(egui::Layout::top_down(egui::Align::Center), |columns| {
+                let response = columns.add(egui::Image::from_uri(self.track_image_link.clone()));
+                columns.painter().rect_stroke(
+                    response.rect,
+                    15.0,
+                    make_stroke(15.0, self.theme.heading),
+                    egui::StrokeKind::Middle);
+                columns.add_space(100.0);
+
+            });
+
 
 
             // Second column; track info.           // columns[0].add_space(100.0);
             columns[1].with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                let progress_ms: f32 = 2300.0;
-                let duration_ms: f32 = 5000.0;
 
-                let progress = (progress_ms / duration_ms);
+
+
+                let progress = (self.progress_ms.parse().unwrap_or(0) / self.duration_ms.parse().unwrap_or(1));
                 // println!("{}", progress);
 
-                let progress_bar = egui::ProgressBar::new(progress)
+                let progress_bar = egui::ProgressBar::new(progress as f32)
                     .fill(Color32::from_hex(self.theme.text).unwrap())
 
                     .corner_radius(COMMON_CORNER_RADIUS);
                 // .animate(true);
 
                 ui.add_space(100.0);
-                ui.label(self.return_styled_text("Track Name"));
+                ui.label(self.return_styled_text(self.track_name.clone().as_str()));
                 ui.add_space(40.0);
 
-                ui.label(self.return_styled_text("'Album name' by 'Artist'"));
+                ui.label(self.return_styled_text(format!("{} by {}", self.album_name.clone(), self.artist_name.clone()).as_str()));
                 ui.add_space(30.0);
-                ui.label(self.return_styled_text(" 3:50 / 7:04"));
+
+                if self.success {
+                    ui.label(self.return_styled_text(
+                        ms_to_mins(
+                            self.progress_ms.parse().unwrap_or(0.0),
+                            self.duration_ms.parse().unwrap_or(1.0)).as_str()));
+                }
+
             });
         })
     }

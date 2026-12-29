@@ -1,17 +1,20 @@
 use std::collections::HashMap;
-use std::sync::Arc;
-use egui_async::Bind;
-use image::{EncodableLayout};
-use reqwest::Client;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use serde_json::Value;
+use crate::api;
+use super::{egui, make_stroke, ThemeStructure};
 
-use super::{egui, Application, COMMON_INNER_MARGIN, COMMON_OUTER_MARGIN, make_stroke, COMMON_CORNER_RADIUS, ThemeStructure};
 
 pub struct XkcdWindow {
     theme : &'static ThemeStructure,
-    pub client : Client,
-    pub data : HashMap<String, String>,
-    pub img : Arc<[u8]>,
-    pub request_bind : Bind<HashMap<String, String>, String>
+    is_loading : bool,
+    tx : Sender<Result<HashMap<String, String>, String>>,
+    rx : Receiver<Result<HashMap<String, String>, String>>,
+
+
+    pub title : String,
+    pub num : String,
+    pub img : String,
 
 }
 
@@ -19,48 +22,61 @@ pub struct XkcdWindow {
 
 
 impl XkcdWindow {
+
     pub fn new(theme : &'static ThemeStructure) -> XkcdWindow {
+        let (tx, rx) = channel();
         XkcdWindow {
+            tx,
+            rx,
+            is_loading : false,
             theme,
-            client : Client::new(),
-            data : HashMap::new(),
-            img : Arc::from([1]),
-            request_bind: Bind::new(true),
+            title: String::from("comic title"),
+            num : String::from("comic number"),
+            img : String::from("/assets/xkcd_default.jpg"),
+
 
         }
     }
-    fn return_styled_text(&self, text : impl Into<String>) -> egui::RichText{
+    fn return_styled_text(&self, text : impl Into<String>) -> egui::RichText {
         egui::RichText::new(text).color(egui::Color32::from_hex(self.theme.text).unwrap()).strong().monospace().size(30.0)
     }
+    pub fn fetch(&mut self, ctx: &egui::Context) {
+        self.is_loading = true;
+        let tx = self.tx.clone();
+        let ctx = ctx.clone();
+        let request = ehttp::Request::get("https://xkcd.com/info.0.json");
 
-    pub async fn request_and_update(& mut self) -> Result<(), reqwest::Error> {
+        ehttp::fetch(request, move |response | {
+            let parsed = api::return_formatted_json(response);
 
-        let response = self.client.get("https://xkcd.com/info.0.json").send()
-            .await?
-            .json::<HashMap<String, String>>()
-            .await?;
-        let comic_image = reqwest::get(&response["img"])
-            .await?
-            .bytes()
-            .await?;
+            let _ = tx.send(Ok(parsed));
+            ctx.request_repaint();
+        });
 
-        println!("{:?}", response);
-
-        self.data = response;
-        self.img = Arc::from(comic_image.as_bytes());
-
-
-
-        Ok(())
     }
+
+    
 }
 impl eframe::App for XkcdWindow {
     fn ui(&mut self, ui : &mut egui::Ui, _frame : &mut eframe::Frame) {
+        if let Ok(result) = self.rx.try_recv() {
+            self.is_loading = false;
+
+            match result {
+                Ok(data) => {
+                    self.title = data["title"].clone();
+                    self.img = data["img"].clone();
+                    self.num = data["num"].clone();
+                }
+                Err(_) => {}
+            }
+
+        }
         ui.vertical_centered(|ui| {
-            ui.label(self.return_styled_text("COMIC_TITLE"));
+            ui.label(self.return_styled_text(self.title.clone()));
             ui.add_space(10.0);
             // ui.horizontal() shrinks to fit its contents instead of filling width (vertical_centered fills width)
-            let response  = ui.add(egui::Image::from_uri("https://imgs.xkcd.com/comics/observatory.png"));
+            let response  = ui.add(egui::Image::from_uri(self.img.clone()));
 
             ui.painter().rect_stroke(
                 response.rect,
@@ -69,7 +85,7 @@ impl eframe::App for XkcdWindow {
                 egui::StrokeKind::Middle);
             ui.add_space(10.0);
 
-            ui.label(self.return_styled_text("COMIC_NUM"));
+            ui.label(self.return_styled_text(self.num.clone()));
         });
 
     }

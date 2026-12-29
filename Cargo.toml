@@ -16,3 +16,6 @@ egui_extras = { version = "0.38.1", features = ["all_loaders"] }
 image = { version = "0.25.10", features = ["png"] }
 egui-async = "0.9.0"
 dominant-color-rs = "0.3.0"
+ehttp = { version = "0.8.0", features = ["json"] }
+tokio = { version = "1.54.2", features = ["rt", "rt-multi-thread", "macros"] }
+futures = "0.3.34"
