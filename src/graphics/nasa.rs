@@ -5,6 +5,9 @@ use serde_json::Value;
 use crate::api;
 use super::{egui, make_stroke, ThemeStructure};
 
+
+
+
 pub struct NasaWindow {
     theme : &'static ThemeStructure,
 
@@ -24,9 +27,9 @@ impl NasaWindow {
             rx,
             is_loading : false,
             theme,
-            title : String::new(),
+            title : String::from("Nasa Astronomy Picture of the Day"),
 
-            img : String::new(),
+            img : String::from("file:///assets/nasa_logo.png"),
 
         }
     }
@@ -74,9 +77,12 @@ impl eframe::App for NasaWindow {
 
             match result {
                 Ok(data) => {
-                    println!("1");
-                    self.img = data["hdurl"].clone();
-                    println!("2");
+                    if let Some(url) = data.get("hdurl") {
+                        self.img = url.clone();
+                    } else {
+                        self.img = String::from("file:///assets/nasa_logo.png");
+                    }
+
                     self.title = data["title"].clone();
                 }
                 Err(_) => {}
@@ -90,7 +96,7 @@ impl eframe::App for NasaWindow {
             ui.painter().rect_stroke(
                 response.rect,
                 15.0,
-                make_stroke(15.0, self.theme.heading),
+                make_stroke(5.0, self.theme.heading),
                 egui::StrokeKind::Middle);
             // ui.add_space(10.0);
 

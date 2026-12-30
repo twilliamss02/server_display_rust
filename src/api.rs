@@ -31,48 +31,16 @@ pub struct SpotifyRequest {
 
 }
 
-#[derive(Default,Deserialize,Debug)]
-pub struct NasaRequest {
-    title : String,
-    hdurl : String,
 
-}
 
-#[derive(Deserialize, Debug)]
-struct DataCenterRequest {
-    data : [Node;4]
-}
-#[derive(Default,Debug)]
-enum RamStatus {
-    #[default]
-    Low, //0-60
-    Medium,//61-80
-    High,//81-100
-}
-#[derive(Debug,Deserialize,Clone)]
-pub struct Node {
-    node: String,
-    status: String,
-    mem: Option<f32>,
-    maxmem: Option<f32>,
-    uptime: Option<u64>,
-    ssl_fingerprint: String,
-    id: String,
-    maxdisk: Option<u64>,
-    level: Option<String>,
-    cpu: Option<f64>,
-    r#type: String,
-    maxcpu: Option<u8>,
-    disk: Option<u64>,
-}
+
+
+
 
 
 
 pub fn return_formatted_json(response: Result<Response, ehttp::Error>) -> HashMap<String, String> {
     let raw = serde_json::from_str::<HashMap<String, Value>>(response.unwrap().text().unwrap());
-
-
-
     let data : Result<HashMap<String, Value>, serde_json::Error> = match raw {
         Ok(d) => {Ok(d)},
         Err(e) => {
@@ -81,7 +49,6 @@ pub fn return_formatted_json(response: Result<Response, ehttp::Error>) -> HashMa
             Ok(x)
         }
     };
-
     let mut parsed : HashMap<String, String> = data.unwrap().into_iter().map(|(k,v)| {
         let val_str = match v {
             Value::String(s) => s,
@@ -91,28 +58,11 @@ pub fn return_formatted_json(response: Result<Response, ehttp::Error>) -> HashMa
     })
         .collect();
     parsed.insert(String::from("success"), String::from("true"));
-
     parsed
 }
 
-fn return_ram_status(usage_ratio : f32) -> RamStatus {
-    if usage_ratio < 0.6 { RamStatus::Low } else if usage_ratio < 80.0 { RamStatus::Medium } else { RamStatus::High }
-}
-
-
-
-
-
-
-
-
 pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<String, HashMap<String, String>>, Box<dyn std::error::Error>> {
     let response= client.send().await?.json::<HashMap<String, HashMap<String, String>>>().await?;
-
-    // for node_info in &response.data {
-    //     node_collection.insert(node_info.node.to_owned(), node_info.clone());
-    //
-    // }
     Ok(response)
 
 
@@ -120,10 +70,6 @@ pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<S
 
 
 }
-
-
- 
-
 pub async fn return_spotify_client() -> Result<AuthCodeSpotify, rspotify::ClientError> {
     dotenv()
         .expect("ERROR LOADING .ENV! CHECK IF EXISTS.");
@@ -150,21 +96,22 @@ pub async fn return_spotify_client() -> Result<AuthCodeSpotify, rspotify::Client
 
 }
 pub async fn return_spotify_request(client : &AuthCodeSpotify) -> Result<HashMap<String, String>, Box<dyn std::error::Error>> {
-
-
     // Attempt to get currently playing item. Will return Ok("null") if nothing is playing.
     let crpl = client.current_user_playing_item().await?;
     let currently_playing = {
         match &crpl {
             Some(t) => {
                 // turning struct into string, then initializing json obj from that string.
-                let full_data: serde_json::Value = serde_json::from_str(&serde_json::to_string(&t)?)?;
-                println!("{:#?}", &full_data);
+                let full_data: Value = serde_json::from_str(&serde_json::to_string(&t)?)?;
                 let mut returning_map : HashMap<String, String> = HashMap::new();
 
                 returning_map.insert("success".to_string(), "true".to_string());
                 returning_map.insert("track_name".to_string(), full_data["item"]["name"].to_string());
-                returning_map.insert("track_image_link".to_string(), full_data["item"]["images"][0]["url"].to_string());
+                returning_map.insert("track_image_link".to_string(), {
+                    let mut x ="https://".to_string();
+                x.push_str(full_data["item"]["images"]["url"].to_string().as_str());
+                    x
+                });
                 returning_map.insert("duration_ms".to_string(), full_data["item"]["duration_ms"].to_string());
                 returning_map.insert("progress_ms".to_string(), full_data["progress_ms"].to_string());
                 returning_map.insert("artist_name".to_string(), full_data["item"]["artists"][0]["name"].to_string());

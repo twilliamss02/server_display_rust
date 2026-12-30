@@ -1,6 +1,5 @@
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use serde_json::Value;
 use crate::api;
 use super::{egui, make_stroke, ThemeStructure};
 
@@ -32,7 +31,7 @@ impl XkcdWindow {
             theme,
             title: String::from("comic title"),
             num : String::from("comic number"),
-            img : String::from("/assets/xkcd_default.jpg"),
+            img : String::from("file:///assets/xkcd_default.jpg"),
 
 
         }
@@ -80,8 +79,8 @@ impl eframe::App for XkcdWindow {
 
             ui.painter().rect_stroke(
                 response.rect,
-                15.0,
-                make_stroke(15.0, self.theme.heading),
+                5.0,
+                make_stroke(5.0, self.theme.heading),
                 egui::StrokeKind::Middle);
             ui.add_space(10.0);
 

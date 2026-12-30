@@ -126,7 +126,7 @@ impl Application {
 
 
 
-        let theme = &DARK_ARCTIC_THEME;
+        let theme = &DARK_THEME;
         Application {
             tx,
             rx,
@@ -180,11 +180,15 @@ impl eframe::App for Application {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 
                     if ui.button(RichText::new("X").size(24.0).color(Color32::LIGHT_RED)).clicked() {
-
-                        // ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
                         self.xkcd_window.fetch(&ui.ctx());
                         self.nasa_window.fetch(&ui.ctx());
-                        self.spotify_window.fetch(&ui.ctx());
+                        self.spotify_window.fetch(&ui.ctx(), &self.rt);
+                        self.proxmox_window.fetch(&ui.ctx(), &self.rt);
+
+                        // ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
+
+
+
                     }
                 })
             });
@@ -226,6 +230,7 @@ impl eframe::App for Application {
 
         // RIGHT TWO PANELS
         egui::Panel::right("right_panel")
+            .default_size(250.0)
             .show_separator_line(false)
 
             .frame(egui::Frame::new()
@@ -234,7 +239,6 @@ impl eframe::App for Application {
             )
 
                 .show(ui, |ui| {
-                    // ui.set_max_width(1000.0);
 
 
                     // TOP RIGHT WINDOW
@@ -245,7 +249,7 @@ impl eframe::App for Application {
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_right_ol))
                         .fill(Color32::from_hex(self.theme.top_right_fill).unwrap())
                         .show(ui, |ui| {
-                            ui.set_max_height(self.y / 2.5  );
+                            ui.set_max_height(self.y / 2.0);
 
 
                             self.spotify_window.ui(ui, _frame);
@@ -303,10 +307,10 @@ impl eframe::App for Application {
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.bottom_mid_ol))
                         .show(ui, |ui| {
 
-                            // ui.take_available_width();
+
 
                             self.nasa_window.ui(ui, _frame);
-                            // ui.take_available_space();
+                            ui.take_available_height();
 
 
                         });
