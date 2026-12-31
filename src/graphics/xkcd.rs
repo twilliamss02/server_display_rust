@@ -84,7 +84,7 @@ impl eframe::App for XkcdWindow {
                 egui::StrokeKind::Middle);
             ui.add_space(10.0);
 
-            ui.label(self.return_styled_text(self.num.clone()));
+            ui.label(self.return_styled_text(format!("#{}",self.num.clone())).size(20.0));
         });
 
     }

@@ -5,26 +5,29 @@ use dotenvy::{dotenv, from_path};
 use egui::{include_image, Color32, Vec2};
 use reqwest::{Client, Method, Request, RequestBuilder, Url};
 use reqwest::header::HeaderMap;
+use serde_json::Value;
 use crate::{api, egui};
 use crate::graphics::ThemeStructure;
+
+
+
 
 pub struct ProxmoxWindow {
     client : RequestBuilder,
     theme : &'static ThemeStructure,
     is_loading : bool,
-    tx : Sender<Result<HashMap<String, String>, String>>,
-    rx : Receiver<Result<HashMap<String, String>, String>>,
-    node_collection: HashMap<String, SpecificNode>,
+    tx : Sender<Result<HashMap<String, Node>, String>>,
+    rx : Receiver<Result<HashMap<String, Node>, String>>,
+    node_collection: HashMap<String, Node>,
 
 
 }
-#[derive(Default)]
+#[derive(Default, Debug)]
 pub struct Node {
-    name : String,
-    status : String,
-    mem : i16,
-    maxmem : i16,
-    ip : String,
+    pub name : String,
+    pub status : String,
+    pub mem : i16,
+    pub maxmem : i16,
 }
 
 pub enum SpecificNode {
@@ -32,90 +35,126 @@ pub enum SpecificNode {
     Neptune(Node),
     Venus(Node),
     Earth(Node),
+    Error(),
+}
+impl Node {
+    pub fn new(data : &HashMap<String, Value>) -> Node {
+        match data["status"].as_str().unwrap() {
+
+            // If node is offline.
+            "offline" => Node {
+                name : data["node"].to_string(),
+                status : String::from("offline"),
+                ..Node::default()
+
+            },
+            "online" => Node {
+                name : data["node"].to_string(),
+                status : String::from("offline"),
+                mem: data["mem"].as_i64().unwrap() as i16,
+                maxmem: data["maxmem"].as_i64().unwrap() as i16,
+            },
+            _ => {Node::default()}
+        }
+    }
 }
 impl ProxmoxWindow {
-    pub fn new(theme : &'static ThemeStructure) -> Self {
+    pub fn new(theme: &'static ThemeStructure) -> Self {
         dotenv()
             .expect("ERROR LOADING .ENV! CHECK IF EXISTS.");
         let (tx, rx) = channel();
-        let mut headers : HeaderMap<String> = HeaderMap::default();
-        let proxmox_secret = env::var("PROXMOX_SECRET")
-            .expect("ERROR READING PROXMOX SECRET .ENV VARIABLES!");
+        let secret = env::var("PROXMOX_SECRET").unwrap();
+        let header: String = format!("PVEAPIToken=root@pam!server={}", secret.trim());
+        let client = Client::builder()
+            .danger_accept_invalid_certs(true)
+            .build().unwrap()
+            .get("https://192.168.68.62:8006/api2/json/nodes/")
+
+            .header("Authorization", header);
 
 
         ProxmoxWindow {
             theme,
             tx,
-            rx, is_loading : false,
+            rx,
+            is_loading: false,
             node_collection: HashMap::new(),
-            client : Client::new().get(Url::parse("http://192.168.68.62:8006/api2/json/").unwrap())
-                .header("Authentication:",format!("PVEAPIToken=root@pam!server={}", proxmox_secret))
+            client,
+
         }
     }
-    pub fn fetch(&mut self, ctx: &egui::Context, rt : &tokio::runtime::Runtime) {
-        println!("3");
+    pub fn fetch(&mut self, ctx: &egui::Context, rt: &tokio::runtime::Runtime) {
 
         self.is_loading = true;
         let tx = self.tx.clone();
         let ctx = ctx.clone();
 
-        // let cloned_client = self.client.try_clone();
+        let cloned_client = self.client.try_clone().unwrap();
 
 
         // if let Some(client) = cloned_client {
-            rt.spawn(async move {
-                let client = Client::new().get(Url::parse("http://192.168.68.62:8006/api2/json/").unwrap())
-                    .header("Authorization",format!("PVEAPIToken=root@pam!server={}", env::var("PROXMOX_SECRET").unwrap()));
-                println!("1");
-                let result = api::return_proxmox_request(client).await;
-                match result {
-                    Ok(data_center) => {
-                        println!("{:#?}", data_center);
-                    }
-                    Err(e) => {println!("{:#?}", e)}
-                }
-
-
-            });
-
-        // }
-
+        rt.spawn(async move {
+            let result = api::return_proxmox_request(cloned_client).await;
+            println!("{:#?}", result);
+            let _ = tx.send(result.map_err(|e| e.to_string())).expect("TODO: panic message");
+            ctx.request_repaint();
+        }
+        );
 
 
     }
-    fn return_styled_text(&self,text : impl Into<String>) -> egui::RichText {
+    fn return_styled_text(&self, text: impl Into<String>) -> egui::RichText {
         egui::RichText::new(text).color(Color32::from_hex(self.theme.text).unwrap()).size(20.0).monospace()
     }
-    fn make_node_frame(&self,ui: &mut egui::Ui,node_name : &str) {
-        ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
+    fn make_node_frame(&self, ui: &mut egui::Ui, node_name : &str) {
+        // We found the node, successful
+        if let Some(node) = self.node_collection.get(node_name) {
+            println!("@@@@");
+            ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
+                ui.take_available_width();
+                ui.set_max_size(Vec2::new(ui.available_width() / 4.1, ui.available_height()));
+                ui.label(node.name.clone());
+                ui.add(egui::Image::from_uri(format!("file:///assets/{}.png", node.name.clone())).fit_to_exact_size(Vec2::from([100.0, 100.0])));
+                ui.add_space(20.0);
+                ui.add_space(20.0);
+
+                ui.label(format!("{:02.2}", node.mem));
+                ui.add_space(20.0);
+
+            });
+        // Didn't find the node, unsuccessful
+        } else {
             ui.take_available_width();
-            ui.set_max_size(egui::Vec2::new(ui.available_width() / 4.1, ui.available_height()));
-            ui.label("hi");
-            ui.add(egui::Image::from_uri(format!("file:///assets/{}.png", node_name)).fit_to_exact_size(Vec2::from([100.0,100.0])));
+            ui.set_max_size(Vec2::new(ui.available_width() / 4.1, ui.available_height()));
+            ui.label(node_name);
+            ui.add(egui::Image::from_uri(format!("file:///assets/{}.png", node_name)).fit_to_exact_size(Vec2::from([100.0, 100.0])));
             ui.add_space(20.0);
-            ui.label(self.return_styled_text("STATUS"));
-            ui.add_space(20.0);
-
-            ui.label(self.return_styled_text("RAM"));
             ui.add_space(20.0);
 
-            ui.label(self.return_styled_text("OTHER"));
-        });
+            ui.add_space(20.0);
 
+            ui.label(self.return_styled_text("ERROR"));
+        };
+
+        }
     }
-}
 
 
 
 impl eframe::App for ProxmoxWindow {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if let Ok(result) = self.rx.try_recv() {
+            if let Ok(node_collection) = result {
+                self.node_collection = node_collection;
+            }
+        }
 
         // MAIN LEFT TO RIGHT LAYOUT
         ui.columns(4, |columns|{
-            self.make_node_frame(&mut columns[0], "jupiter");
-            self.make_node_frame(&mut columns[1], "venus");
-            self.make_node_frame(&mut columns[2], "earth");
+            self.make_node_frame(&mut columns[0], "venus");
+            self.make_node_frame(&mut columns[1], "earth");
+            self.make_node_frame(&mut columns[2], "jupiter");
             self.make_node_frame(&mut columns[3], "neptune");
 
 

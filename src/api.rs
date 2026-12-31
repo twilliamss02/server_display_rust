@@ -19,17 +19,8 @@ use reqwest::{Client, RequestBuilder, Url};
 use serde_json::Value;
 use crate::graphics::Application;
 //For Proxmox
+use crate::graphics::proxmox::Node;
 
-#[derive(Default, Debug)]
-pub struct SpotifyRequest {
-    pub track_name : String,
-    pub album_name : String,
-    pub artist_name : String,
-    pub track_image_link : String,
-    pub progress_ms : u16,
-    pub duration_ms : u16,
-
-}
 
 
 
@@ -61,9 +52,18 @@ pub fn return_formatted_json(response: Result<Response, ehttp::Error>) -> HashMa
     parsed
 }
 
-pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<String, HashMap<String, String>>, Box<dyn std::error::Error>> {
-    let response= client.send().await?.json::<HashMap<String, HashMap<String, String>>>().await?;
-    Ok(response)
+pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<String, Node>, Box<dyn std::error::Error>>{
+    // -> Result<HashMap<String, Vec<HashMap<String,String>>>, Box<dyn std::error::Error>>
+    let raw = client.send().await?.text().await?;
+    let data : HashMap<String, Vec<HashMap<String,Value>>> = serde_json::from_str(&raw)?;
+    let mut node_collection: HashMap<String, Node> = HashMap::new();
+    for raw_node_data in data["data"].iter() {
+        node_collection.insert(raw_node_data["node"].to_string(), Node::new(&raw_node_data));
+
+
+    }
+    Ok(node_collection)
+
 
 
 
