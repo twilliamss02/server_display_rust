@@ -22,53 +22,43 @@ use crate::graphics::Application;
 use crate::graphics::proxmox::Node;
 
 
-
-
-
-
-
-
-
-
 pub fn return_formatted_json(response: Result<Response, ehttp::Error>) -> HashMap<String, String> {
-    let raw = serde_json::from_str::<HashMap<String, Value>>(response.unwrap().text().unwrap());
-    let data : Result<HashMap<String, Value>, serde_json::Error> = match raw {
-        Ok(d) => {Ok(d)},
-        Err(e) => {
-            let mut x = HashMap::new();
-            x.insert(String::from("success"), Value::String("false".to_string()));
-            Ok(x)
-        }
-    };
-    let mut parsed : HashMap<String, String> = data.unwrap().into_iter().map(|(k,v)| {
-        let val_str = match v {
-            Value::String(s) => s,
-            other => other.to_string(),
+    if let Ok(raw_response) = response {
+        let raw = serde_json::from_str::<HashMap<String, Value>>(raw_response.text().unwrap());
+        let data : Result<HashMap<String, Value>, serde_json::Error> = match raw {
+            Ok(d) => {Ok(d)},
+            Err(e) => {
+                let mut x = HashMap::new();
+                x.insert(String::from("success"), Value::String("false".to_string()));
+                Ok(x)
+            }
         };
-        (k, val_str)
-    })
-        .collect();
-    parsed.insert(String::from("success"), String::from("true"));
-    parsed
-}
+        let mut parsed : HashMap<String, String> = data.unwrap().into_iter().map(|(k,v)| {
+            let val_str = match v {
+                Value::String(s) => s,
+                other => other.to_string(),
+            };
+            (k, val_str)
+        })
+            .collect();
+        parsed.insert(String::from("success"), String::from("true"));
+        return parsed
+    }
+    let mut x = HashMap::new();
+    x.insert(String::from("success"), String::from("false"));
+    x
 
+
+}
 pub async fn return_proxmox_request(client : RequestBuilder) -> Result<HashMap<String, Node>, Box<dyn std::error::Error>>{
     // -> Result<HashMap<String, Vec<HashMap<String,String>>>, Box<dyn std::error::Error>>
     let raw = client.send().await?.text().await?;
     let data : HashMap<String, Vec<HashMap<String,Value>>> = serde_json::from_str(&raw)?;
     let mut node_collection: HashMap<String, Node> = HashMap::new();
     for raw_node_data in data["data"].iter() {
-        node_collection.insert(raw_node_data["node"].to_string(), Node::new(&raw_node_data));
-
-
+        node_collection.insert(raw_node_data["node"].to_string().replace("\"", ""), Node::new(&raw_node_data));
     }
     Ok(node_collection)
-
-
-
-
-
-
 }
 pub async fn return_spotify_client() -> Result<AuthCodeSpotify, rspotify::ClientError> {
     dotenv()
@@ -107,11 +97,7 @@ pub async fn return_spotify_request(client : &AuthCodeSpotify) -> Result<HashMap
 
                 returning_map.insert("success".to_string(), "true".to_string());
                 returning_map.insert("track_name".to_string(), full_data["item"]["name"].to_string());
-                returning_map.insert("track_image_link".to_string(), {
-                    let mut x ="https://".to_string();
-                x.push_str(full_data["item"]["images"]["url"].to_string().as_str());
-                    x
-                });
+                returning_map.insert("track_image_link".to_string(), full_data["item"]["album"]["images"][0]["url"].to_string());
                 returning_map.insert("duration_ms".to_string(), full_data["item"]["duration_ms"].to_string());
                 returning_map.insert("progress_ms".to_string(), full_data["progress_ms"].to_string());
                 returning_map.insert("artist_name".to_string(), full_data["item"]["artists"][0]["name"].to_string());

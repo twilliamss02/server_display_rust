@@ -5,12 +5,15 @@ pub mod proxmox;
 pub mod spotify;
 pub mod api_connector;
 
+use std::cmp::PartialEq;
 use std::sync::mpsc::{self, Receiver, Sender};
-
+use std::time;
+use std::time::Duration;
 use egui;
 use egui::{Color32, FontDefinitions,RichText, Stroke,};
 
 use tokio::runtime::Runtime;
+use tokio::time::{interval, MissedTickBehavior};
 use crate::graphics::logging::LoggingWindow;
 use crate::graphics::nasa::NasaWindow;
 use crate::graphics::proxmox::ProxmoxWindow;
@@ -50,6 +53,14 @@ pub struct ThemeStructure {
     heading : &'static str,
     text : &'static str,
 
+    //TEXT SIZE (AS RATIOS OF SCREEN WIDTH)
+    main_title_size : f32,
+    title_size : f32,
+    heading_size : f32,
+    text_size : f32,
+
+
+
 
 
 
@@ -74,6 +85,11 @@ const DARK_THEME: ThemeStructure = ThemeStructure {
     title : "#FFFFFF",
     heading : "#FFFFFF",
     text : "#FFFFFF",
+
+    main_title_size : 0.02,
+    title_size : 0.01,
+    heading_size : 0.01,
+    text_size : 0.06,
 };
 const DARK_ARCTIC_THEME : ThemeStructure = ThemeStructure {
     bg_primary: "#000E24",
@@ -93,12 +109,43 @@ const DARK_ARCTIC_THEME : ThemeStructure = ThemeStructure {
     title : "#CCE0FF",
     heading: "#99C2FF",
     text: "#E5F0FF",
+    main_title_size : 0.02,
+    title_size : 0.01,
+    heading_size : 0.01,
+    text_size : 0.06,
+};
+const MINT_THEME : ThemeStructure = ThemeStructure {
+    bg_primary: "#003323",
+    bg_secondary: "#006646",
+    top_left_ol: "#00FFAE",
+    top_mid_ol: "#00FFAE",
+    top_right_ol: "#00FFAE",
+    bottom_mid_ol: "#00FFAE",
+    bottom_right_ol: "#00FFAE",
+    top_right_fill: "#00CC8B",
+    top_mid_fill: "#00CC8B",
+    bottom_right_fill: "#00CC8B",
+    bottom_mid_fill: "#00CC8B",
+    logging_top_fill: "#00CC8B",
+    logging_bottom_fill: "#00CC8B",
+    main_title : "#99FFDF",
+    title : "#E5FFF7",
+    heading: "#E5FFF7",
+    text: "#E5FFF7",
+    main_title_size : 0.02,
+    title_size : 0.05,
+    heading_size : 0.05,
+    text_size : 0.04,
 };
 
+const THEME_BANK : [ThemeStructure ; 3] = [
+    DARK_ARCTIC_THEME,
+    DARK_THEME,
+    MINT_THEME,
 
+];
 
 pub struct Application {
-    pub fonts : FontDefinitions,
     pub x : f32,
     pub y : f32,
     pub theme : &'static ThemeStructure,
@@ -111,27 +158,47 @@ pub struct Application {
     pub rx: Receiver<Result<String, String>>,
     pub rt : Runtime,
     pub loading : bool,
+    update_tx : Sender<bool>,
+    update_rx : Receiver<bool>,
 }
 
 
 impl Application {
+    fn update(&mut self, ui: &mut egui::Ui) {
+        self.xkcd_window.fetch(&ui.ctx());
+        self.nasa_window.fetch(&ui.ctx());
+        self.spotify_window.fetch(&ui.ctx(), &self.rt);
+        self.proxmox_window.fetch(&ui.ctx(), &self.rt);
+    }
     pub async fn new(cc: &eframe::CreationContext<'_>) -> Self {
 
         //MESSY FONT HANDLINGS
-        let mut fonts = FontDefinitions::default();
 
         let (tx, rx) = mpsc::channel();
         let rt = Runtime::new().expect("ERROR CREATING RUNTIME");
 
+        let (update_tx, update_rx) = mpsc::channel();
+        let copied_update_tx = update_tx.clone();
+        let copied_ctx = cc.egui_ctx.clone();
+
+        tokio::spawn(async move {
+
+            loop {
+                tokio::time::sleep(Duration::from_secs(2)).await;
+                let _ = copied_update_tx.send(true);
+                copied_ctx.request_repaint();
+            }
+        }
+        );
 
 
 
-        let theme = &DARK_THEME;
+
+        let theme = &MINT_THEME;
         Application {
             tx,
             rx,
             theme,
-            fonts,
             xkcd_window: XkcdWindow::new(theme),
             logging_window : LoggingWindow::new(theme),
             nasa_window : NasaWindow::new(theme),
@@ -140,20 +207,29 @@ impl Application {
             x : 0.0,
             y : 0.0,
             loading : false,
-
             rt,
+            update_tx,
+            update_rx
         }
     }
 
 }
 
 
+
 impl eframe::App for Application {
 
     fn logic(&mut self, ctx: &egui::Context, _frame : &mut eframe::Frame) {
         ctx.plugin_or_default::<egui_async::EguiAsyncPlugin>();
+
     }
     fn ui(&mut self, ui : &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if let Ok(updating) = self.update_rx.try_recv() {
+            if updating {
+                self.update(ui);
+
+            }
+        }
 
 
         let window_size = ui.ctx().viewport_rect();
@@ -175,24 +251,17 @@ impl eframe::App for Application {
 
 
             egui::MenuBar::new().ui(ui, |ui| {
-                ui.monospace(RichText::new("seRveR display v2").size(24.0).color(Color32::from_hex(self.theme.main_title).unwrap()).italics());
+                ui.monospace(RichText::new("seRveR display v2").size(20.0).color(Color32::from_hex(self.theme.main_title).unwrap()).italics());
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
 
-                    if ui.button(RichText::new("X").size(24.0).color(Color32::LIGHT_RED)).clicked() {
-                        self.xkcd_window.fetch(&ui.ctx());
-                        self.nasa_window.fetch(&ui.ctx());
-                        self.spotify_window.fetch(&ui.ctx(), &self.rt);
-                        self.proxmox_window.fetch(&ui.ctx(), &self.rt);
-
-                        // ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close)
-
-
-
+                    if ui.button(RichText::new(">").size(30.0).color(Color32::from_hex(self.theme.title).unwrap()).strong()).clicked() {
+                    }
+                    if ui.button(RichText::new("X").size(30.0).color(Color32::LIGHT_RED)).clicked() {
+                        ui.close();
                     }
                 })
             });
-            // ui.add_space(10.0);
         });
 
 
@@ -213,18 +282,7 @@ impl eframe::App for Application {
 
             .show(ui, |ui| {
                 self.logging_window.ui(ui, _frame);
-                // egui::Frame::new()
-                    // .outer_margin(COMMON_OUTER_MARGIN)
-                    // .inner_margin(COMMON_INNER_MARGIN)
-                    // // .corner_radius(COMMON_CORNER_RADIUS)
-                    // .show(ui, |ui| {
-                    //     // gradient(ui, Color32::from_hex(self.theme.logging_top_fill).unwrap(), Color32::from_hex(self.theme.logging_bottom_fill).unwrap());
-                    //
-                    //     self.logging_window.ui(ui, _frame);
-                    //
-                    //
-                    // });
-                // ui.allocate_space(ui.available_size());
+
 
             });
 
@@ -234,8 +292,7 @@ impl eframe::App for Application {
             .show_separator_line(false)
 
             .frame(egui::Frame::new()
-                // .inner_margin(COMMON_INNER_MARGIN)
-                // .corner_radius(COMMON_CORNER_RADIUS)
+
             )
 
                 .show(ui, |ui| {
@@ -249,7 +306,7 @@ impl eframe::App for Application {
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_right_ol))
                         .fill(Color32::from_hex(self.theme.top_right_fill).unwrap())
                         .show(ui, |ui| {
-                            ui.set_max_height(self.y / 2.0);
+                            ui.set_max_height(self.y / 3.0);
 
 
                             self.spotify_window.ui(ui, _frame);
@@ -278,8 +335,6 @@ impl eframe::App for Application {
 
 
             .frame(egui::Frame::new()
-                // .inner_margin(COMMON_INNER_MARGIN)
-                // .outer_margin(COMMON_OUTER_MARGIN)
             )
 
                 .show(ui, |ui| {
@@ -292,10 +347,7 @@ impl eframe::App for Application {
                         .fill(Color32::from_hex(self.theme.top_mid_fill).unwrap())
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.top_mid_ol))
                         .show(ui, |ui| {
-                            // ui.take_available_width();
-                            //
                             ui.set_max_height(self.y / 3.0);
-
                             self.xkcd_window.ui(ui, _frame);
                         });
                     // BOTTOM MIDDLE WINDOW
@@ -306,20 +358,10 @@ impl eframe::App for Application {
                         .fill(Color32::from_hex(self.theme.bottom_mid_fill).unwrap())
                         .stroke(make_stroke(COMMON_STROKE_WIDTH,self.theme.bottom_mid_ol))
                         .show(ui, |ui| {
-
-
-
                             self.nasa_window.ui(ui, _frame);
                             ui.take_available_height();
-
-
                         });
-
-
-
             });
-
-
     }
 }
 
@@ -332,7 +374,6 @@ pub fn make_stroke(width : f32, hex : &str) -> Stroke {
 
 pub fn gradient(ui : &mut egui::Ui, top: Color32,bottom: Color32) {
     let mut mesh = egui::Mesh::default();
-    // let (rect, _response) = ui.allocate_exact_size(Vec2::new(ui.available_width(), ui.available_height()), egui::Sense::hover());
     let rect = ui.max_rect();
 
     mesh.colored_vertex(rect.left_top(), top);
@@ -345,6 +386,4 @@ pub fn gradient(ui : &mut egui::Ui, top: Color32,bottom: Color32) {
     let painter = ui.painter().with_clip_rect(rect);
 
     painter.add(egui::Shape::mesh(mesh));
-
-
 }

@@ -33,8 +33,8 @@ impl NasaWindow {
 
         }
     }
-    fn return_styled_text(&self,text : impl Into<String>) -> egui::RichText{
-        egui::RichText::new(text).color(egui::Color32::from_hex(self.theme.text).unwrap()).strong().monospace().size(30.0)
+    fn return_styled_text(&self,text : impl Into<String>, size : f32) -> egui::RichText{
+        egui::RichText::new(text).color(egui::Color32::from_hex(self.theme.text).unwrap()).strong().monospace().size(size)
     }
     pub fn fetch(&mut self, ctx: &egui::Context) {
         self.is_loading = true;
@@ -82,21 +82,24 @@ impl eframe::App for NasaWindow {
                     } else {
                         self.img = String::from("file:///assets/nasa_logo.png");
                     }
+                    if let Some(title) = data.get("title") {
+                        self.title = title.clone();
 
-                    self.title = data["title"].clone();
+                    }
+
                 }
                 Err(_) => {}
             }
         }
         ui.vertical_centered(|ui| {
-            ui.label(self.return_styled_text(self.title.clone()));
+            ui.label(self.return_styled_text(self.title.clone(), 30.0));
             ui.add_space(10.0);
 
             let response  = ui.add(egui::Image::from_uri(self.img.clone()));
             ui.painter().rect_stroke(
                 response.rect,
-                15.0,
-                make_stroke(5.0, self.theme.heading),
+                10.0,
+                make_stroke(8.0, self.theme.heading),
                 egui::StrokeKind::Middle);
             // ui.add_space(10.0);
 

@@ -36,8 +36,8 @@ impl XkcdWindow {
 
         }
     }
-    fn return_styled_text(&self, text : impl Into<String>) -> egui::RichText {
-        egui::RichText::new(text).color(egui::Color32::from_hex(self.theme.text).unwrap()).strong().monospace().size(30.0)
+    fn return_styled_text(&self, text : impl Into<String>, size : f32) -> egui::RichText {
+        egui::RichText::new(text).color(egui::Color32::from_hex(self.theme.text).unwrap()).strong().monospace().size(size)
     }
     pub fn fetch(&mut self, ctx: &egui::Context) {
         self.is_loading = true;
@@ -61,18 +61,22 @@ impl eframe::App for XkcdWindow {
         if let Ok(result) = self.rx.try_recv() {
             self.is_loading = false;
 
+
+
             match result {
                 Ok(data) => {
-                    self.title = data["title"].clone();
-                    self.img = data["img"].clone();
-                    self.num = data["num"].clone();
+                    if data["success"] == String::from("true") {
+                        self.title = data["title"].clone();
+                        self.img = data["img"].clone();
+                        self.num = data["num"].clone();}
+
                 }
                 Err(_) => {}
             }
 
         }
         ui.vertical_centered(|ui| {
-            ui.label(self.return_styled_text(self.title.clone()));
+            ui.label(self.return_styled_text(self.title.clone(),30.0));
             ui.add_space(10.0);
             // ui.horizontal() shrinks to fit its contents instead of filling width (vertical_centered fills width)
             let response  = ui.add(egui::Image::from_uri(self.img.clone()));
@@ -84,7 +88,7 @@ impl eframe::App for XkcdWindow {
                 egui::StrokeKind::Middle);
             ui.add_space(10.0);
 
-            ui.label(self.return_styled_text(format!("#{}",self.num.clone())).size(20.0));
+            ui.label(self.return_styled_text(format!("#{}",self.num.clone()), 15.0));
         });
 
     }
